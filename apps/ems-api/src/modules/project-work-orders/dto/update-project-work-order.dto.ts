@@ -1,0 +1,48 @@
+import { IsArray, IsBoolean, IsDateString, IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsUuidLike } from '../../../common/is-uuid-like';
+import { WorkOrderPriority, WorkOrderStatus } from '../../work-orders/dto/create-work-order.dto';
+
+// claude_prompt.txt ("Backend phase 2 of the ship-repair project system"),
+// Part 2, item 2: same fields as CreateProjectWorkOrderDto, all optional.
+export class UpdateProjectWorkOrderDto {
+  @IsOptional()
+  @IsString()
+  title?: string;
+
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @IsOptional()
+  @IsUuidLike()
+  workTypeId?: string;
+
+  @IsOptional()
+  @IsEnum(WorkOrderPriority)
+  priority?: WorkOrderPriority;
+
+  @IsOptional()
+  @IsEnum(WorkOrderStatus)
+  status?: WorkOrderStatus;
+
+  @IsOptional()
+  @IsDateString()
+  scheduleStart?: string;
+
+  @IsOptional()
+  @IsDateString()
+  scheduleEnd?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  billable?: boolean;
+
+  @IsOptional()
+  @IsString()
+  notes?: string;
+
+  @IsOptional()
+  @IsArray()
+  @IsUuidLike({ each: true })
+  technicianIds?: string[];
+}

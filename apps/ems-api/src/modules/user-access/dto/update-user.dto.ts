@@ -1,0 +1,71 @@
+import { IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import { AccessScope, EmploymentType } from '../../../common/enums/user.enums';
+
+// [Adapt ems-backend to the new core.users schema, claude_prompt.txt]
+// `username` can be changed here too (409 on duplicate, same mechanism as
+// employeeCode's existing 409 and UpdateTeamMemberDto's own username
+// field). `password` here is a direct admin-set/replace, not a "forgot
+// password" flow -- blank/omitted keeps the current one (the frontend
+// omits the field entirely, same convention as every other optional field).
+export class UpdateUserDto {
+  @IsOptional()
+  @IsString()
+  name?: string;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  username?: string;
+
+  @IsOptional()
+  @IsEmail()
+  email?: string;
+
+  @IsOptional()
+  @IsString()
+  phone?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MinLength(8)
+  password?: string;
+
+  @IsOptional()
+  @IsString()
+  department?: string;
+
+  @IsOptional()
+  @IsString()
+  address?: string;
+
+  @IsOptional()
+  @IsString()
+  city?: string;
+
+  @IsOptional()
+  @IsString()
+  country?: string;
+
+  @IsOptional()
+  @IsEnum(EmploymentType)
+  employmentType?: EmploymentType;
+
+  @IsOptional()
+  @IsDateString()
+  startDate?: string;
+
+  // [Restore access_scope...] `profile` is never accepted as a text value
+  // here -- only via the new upload/remove-photo endpoints (decision 3).
+  @IsOptional()
+  @IsEnum(AccessScope)
+  accessScope?: AccessScope | null;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  employeeCode?: number | null;
+}

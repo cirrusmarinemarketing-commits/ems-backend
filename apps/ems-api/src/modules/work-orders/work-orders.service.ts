@@ -1,0 +1,448 @@
+import { ConflictException, Injectable } from '@nestjs/common';
+import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
+import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
+import { WorkOrder } from './entities/work-order.entity';
+import { CreateWorkOrderDto, WorkOrderPriority, WorkOrderStatus, WorkOrderType } from './dto/create-work-order.dto';
+import { UpdateWorkOrderDto } from './dto/update-work-order.dto';
+import { rethrowDbError } from '../../common/db-error.util';
+import { WorkSession } from '../work-sessions/entities/work-session.entity';
+import { WorkProgressUpdate } from '../work-progress/entities/work-progress-update.entity';
+import { WorkAssignment } from '../work-assignments/entities/work-assignment.entity';
+import { TeamMember } from '../team-members/entities/team-member.entity';
+
+// claude_prompt.txt ("Backend phase 2 of the ship-repair project system"),
+// Part 2, item 2: the shape of a project-scoped work-order create/update --
+// never a full CreateWorkOrderDto/UpdateWorkOrderDto (those require
+// number/type/projectId directly, which this route never accepts in the
+// body). Declared here, not in the new project-work-orders module's own
+// DTO files, so this file is the one place that knows exactly what
+// createForProject()/updateForProject() accept.
+export interface CreateWorkOrderForProjectInput {
+  projectId: string;
+  createdBy: string;
+  title: string;
+  description?: string;
+  workTypeId?: string;
+  priority?: WorkOrderPriority;
+  status?: WorkOrderStatus;
+  scheduleStart: string;
+  scheduleEnd: string;
+  billable?: boolean;
+  notes?: string;
+}
+
+export interface UpdateWorkOrderForProjectInput {
+  title?: string;
+  description?: string;
+  workTypeId?: string;
+  priority?: WorkOrderPriority;
+  status?: WorkOrderStatus;
+  scheduleStart?: string;
+  scheduleEnd?: string;
+  billable?: boolean;
+  notes?: string;
+}
+
+// [Work Order lifecycle] "Work Order Progress" has no column of its own on
+// operations.work_orders -- hr.work_progress_updates (an existing,
+// append-only, cross-work-target log, §31) is the only place progress is
+// ever recorded for a Work Order, exactly as for a Project/Scheduled
+// Job/Task. `progress` here is a value computed fresh on every read, not a
+// stored column -- see WorkOrderService.attachProgress() below for why.
+//
+// [Multi-technician assignment] `technicians` is likewise never a stored
+// column -- it's every hr.work_assignments row pointing at this Work
+// Order's id, resolved to the assigned team member's id/name, computed
+// fresh on every read. This is the ONLY place "who is assigned to this
+// Work Order" is read from; operations.work_orders.assigned_to (the old
+// single-technician column) still exists but is no longer written by the
+// create/edit forms -- see CreateWorkOrderDto's own comment.
+type WorkOrderWithProgressOnly = WorkOrder & { progress: number | null };
+
+export type WorkOrderWithProgress = WorkOrderWithProgressOnly & {
+  technicians: { id: string; name: string }[];
+};
+
+@Injectable()
+export class WorkOrderService {
+  constructor(
+    @InjectRepository(WorkOrder)
+    private readonly workOrderRepository: Repository<WorkOrder>,
+    // [Work Order lifecycle] Read-only repositories for two other modules'
+    // tables -- see work-orders.module.ts for why these are plain
+    // TypeOrmModule.forFeature registrations rather than importing
+    // WorkSessionService/WorkProgressService (which would be circular).
+    @InjectRepository(WorkSession)
+    private readonly workSessionRepository: Repository<WorkSession>,
+    @InjectRepository(WorkProgressUpdate)
+    private readonly workProgressRepository: Repository<WorkProgressUpdate>,
+    // [Multi-technician assignment] Read-write this time (attach on every
+    // read, reconcile on create/update) -- same bare-entity pattern, same
+    // circularity reason, see work-orders.module.ts.
+    @InjectRepository(WorkAssignment)
+    private readonly workAssignmentRepository: Repository<WorkAssignment>,
+    @InjectRepository(TeamMember)
+    private readonly teamMemberRepository: Repository<TeamMember>,
+    // claude_prompt.txt ("Atomic technician assignment on the new
+    // work-order routes"): needed so createForProject()/updateForProject()
+    // can run the work-order write and the technician-sync write in one
+    // transaction. Purely additive -- no existing method uses this.
+    @InjectDataSource()
+    private readonly dataSource: DataSource,
+  ) {}
+
+  // [Work Order lifecycle] A completed Work Order's progress is always
+  // reported as a hard 100, computed here rather than written as a
+  // synthetic hr.work_progress_updates row -- inserting one would need an
+  // attributed team_member_id/created_by (both NOT NULL, FK'd to
+  // hr.team_members/core.users) that this service has no real actor for on
+  // a plain status-only PATCH. Computing it instead means
+  // "status = completed" and "progress = 100" can never independently
+  // drift out of sync, by construction -- satisfying "the system must not
+  // allow status=completed + progress<100" unconditionally, not just at
+  // the moment of transition. A non-completed Work Order's progress is
+  // still exactly whatever its latest real progress update says
+  // (unchanged from before this existed -- there simply was no `progress`
+  // field on the API response at all until now).
+  private async attachProgress(workOrder: WorkOrder): Promise<WorkOrderWithProgressOnly> {
+    if (workOrder.status === WorkOrderStatus.COMPLETED) {
+      return { ...workOrder, progress: 100 };
+    }
+    const latest = await this.workProgressRepository.findOne({
+      where: { workOrderId: workOrder.id },
+      order: { occurredAt: 'DESC' },
+    });
+    return { ...workOrder, progress: latest?.progressPercent ?? null };
+  }
+
+  // Same rule as attachProgress(), batched for findAll() -- one query for
+  // every non-completed Work Order's progress updates instead of one query
+  // per row.
+  private async attachProgressToAll(workOrders: WorkOrder[]): Promise<WorkOrderWithProgressOnly[]> {
+    const nonCompletedIds = workOrders.filter((w) => w.status !== WorkOrderStatus.COMPLETED).map((w) => w.id);
+
+    const latestByWorkOrder = new Map<string, number | null>();
+    if (nonCompletedIds.length > 0) {
+      const updates = await this.workProgressRepository.find({
+        where: nonCompletedIds.map((workOrderId) => ({ workOrderId })),
+        order: { occurredAt: 'DESC' },
+      });
+      for (const update of updates) {
+        if (!update.workOrderId || latestByWorkOrder.has(update.workOrderId)) continue;
+        latestByWorkOrder.set(update.workOrderId, update.progressPercent);
+      }
+    }
+
+    return workOrders.map((w) => ({
+      ...w,
+      progress: w.status === WorkOrderStatus.COMPLETED ? 100 : (latestByWorkOrder.get(w.id) ?? null),
+    }));
+  }
+
+  // [Multi-technician assignment] Every hr.work_assignments row pointing at
+  // this Work Order, resolved to `{id, name}` pairs -- see the
+  // WorkOrderWithProgress comment for why this is computed fresh rather
+  // than stored.
+  private async attachTechnicians(workOrder: WorkOrderWithProgressOnly): Promise<WorkOrderWithProgress> {
+    const assignments = await this.workAssignmentRepository.find({ where: { workOrderId: workOrder.id } });
+    if (assignments.length === 0) return { ...workOrder, technicians: [] };
+    // [Adapt ems-backend to the new core.users schema] isEmployee filter
+    // removed -- every row of core.users is a person now.
+    const teamMembers = await this.teamMemberRepository.find({
+      where: assignments.map((a) => ({ id: a.teamMemberId })),
+    });
+    const byId = new Map(teamMembers.map((m) => [m.id, m]));
+    const technicians = assignments
+      .map((a) => byId.get(a.teamMemberId))
+      .filter((m): m is TeamMember => !!m)
+      .map((m) => ({ id: m.id, name: m.name }));
+    return { ...workOrder, technicians };
+  }
+
+  // Same rule as attachTechnicians(), batched for findAll()/findByIds() --
+  // one query for every Work Order's assignments instead of one per row,
+  // same pattern as attachProgressToAll() above.
+  private async attachTechniciansToAll(workOrders: WorkOrderWithProgressOnly[]): Promise<WorkOrderWithProgress[]> {
+    if (workOrders.length === 0) return [];
+    const assignments = await this.workAssignmentRepository.find({
+      where: workOrders.map((w) => ({ workOrderId: w.id })),
+    });
+    if (assignments.length === 0) return workOrders.map((w) => ({ ...w, technicians: [] }));
+
+    const teamMembers = await this.teamMemberRepository.find({
+      where: [...new Set(assignments.map((a) => a.teamMemberId))].map((id) => ({ id })),
+    });
+    const memberById = new Map(teamMembers.map((m) => [m.id, m]));
+
+    const byWorkOrder = new Map<string, { id: string; name: string }[]>();
+    for (const a of assignments) {
+      if (!a.workOrderId) continue;
+      const member = memberById.get(a.teamMemberId);
+      if (!member) continue;
+      const list = byWorkOrder.get(a.workOrderId) ?? [];
+      list.push({ id: member.id, name: member.name });
+      byWorkOrder.set(a.workOrderId, list);
+    }
+    return workOrders.map((w) => ({ ...w, technicians: byWorkOrder.get(w.id) ?? [] }));
+  }
+
+  // [Multi-technician assignment] Reconciles this Work Order's
+  // hr.work_assignments rows to EXACTLY `desiredTeamMemberIds` -- adds rows
+  // for ids not yet assigned, removes rows for ids no longer desired,
+  // leaves an already-matching row untouched. Diffed against the current
+  // rows rather than "delete everything, reinsert", specifically so
+  // calling this twice with the same set is a true no-op: no duplicate
+  // rows (hr.work_assignments has no unique constraint on
+  // (team_member_id, work_order_id) -- confirmed by inspecting its real
+  // indexes/constraints; enforced here at the application layer instead of
+  // a schema change) and no needless churn on an already-assigned
+  // technician's `assignedAt`/`id`. Called by WorkOrderController for both
+  // create (against an empty existing set, so this is just "insert all")
+  // and update (a real reconcile).
+  //
+  // claude_prompt.txt ("Atomic technician assignment on the new work-order
+  // routes"): `manager` is new and optional -- when omitted (every existing
+  // caller: WorkOrderController's create()/update(), which both call this
+  // with exactly 3 arguments, unchanged), this reads/writes through the
+  // same injected `workAssignmentRepository` exactly as before. When
+  // `createForProject()`/`updateForProject()` pass one, every read/write
+  // here runs inside their transaction instead, so a failure here rolls
+  // back the work-order write too.
+  async syncTechnicians(
+    workOrderId: string,
+    desiredTeamMemberIds: string[],
+    actingUserId: string,
+    manager?: EntityManager,
+  ): Promise<void> {
+    const workAssignmentRepo = manager ? manager.getRepository(WorkAssignment) : this.workAssignmentRepository;
+    const desired = new Set(desiredTeamMemberIds);
+    const existing = await workAssignmentRepo.find({ where: { workOrderId } });
+    const existingByTeamMember = new Map(existing.map((a) => [a.teamMemberId, a]));
+
+    const toAdd = [...desired].filter((id) => !existingByTeamMember.has(id));
+    const toRemove = existing.filter((a) => !desired.has(a.teamMemberId));
+
+    if (toAdd.length > 0) {
+      const rows = toAdd.map((teamMemberId) =>
+        workAssignmentRepo.create({ teamMemberId, workOrderId, assignedBy: actingUserId }),
+      );
+      await workAssignmentRepo.save(rows);
+    }
+    if (toRemove.length > 0) {
+      await workAssignmentRepo.delete({ id: In(toRemove.map((a) => a.id)) });
+    }
+  }
+
+  async findAll(): Promise<WorkOrderWithProgress[]> {
+    const workOrders = await this.workOrderRepository.find({ order: { createdAt: 'DESC' } });
+    const withProgress = await this.attachProgressToAll(workOrders);
+    return this.attachTechniciansToAll(withProgress);
+  }
+
+  async findOne(id: string): Promise<WorkOrderWithProgress | null> {
+    const workOrder = await this.workOrderRepository.findOne({ where: { id } });
+    if (!workOrder) return null;
+    const withProgress = await this.attachProgress(workOrder);
+    return this.attachTechnicians(withProgress);
+  }
+
+  // [Visibility fix] Used by WorkOrderController.findAll() to scope a
+  // non-"see all" caller's list down to exactly the Work Orders their own
+  // hr.work_assignments rows point at -- same attachProgress/attachTechnicians
+  // treatment as every other read path, and an empty `ids` array
+  // short-circuits to `[]` rather than an unbounded `IN ()` (which some
+  // drivers reject outright).
+  async findByIds(ids: string[]): Promise<WorkOrderWithProgress[]> {
+    if (ids.length === 0) return [];
+    const workOrders = await this.workOrderRepository.find({ where: { id: In(ids) }, order: { createdAt: 'DESC' } });
+    const withProgress = await this.attachProgressToAll(workOrders);
+    return this.attachTechniciansToAll(withProgress);
+  }
+
+  async create(dto: CreateWorkOrderDto): Promise<WorkOrderWithProgress> {
+    // technicianIds isn't a WorkOrder column -- WorkOrderController handles
+    // it separately via syncTechnicians() once the row (and its real id)
+    // exists.
+    const { technicianIds: _technicianIds, ...rest } = dto;
+    try {
+      // actualCost is never set here -- operations.recompute_work_order_
+      // actual_cost() maintains it entirely from job_parts; the row is
+      // created with the DB's own default (0) and the app only ever reads
+      // it back afterward.
+      const entity = this.workOrderRepository.create({
+        ...rest,
+        estimatedHours: rest.estimatedHours?.toString(),
+        actualHours: rest.actualHours?.toString(),
+        estimatedCost: rest.estimatedCost?.toString(),
+      });
+      const saved = await this.workOrderRepository.save(entity);
+      return { ...(await this.attachProgress(saved)), technicians: [] };
+    } catch (err) {
+      rethrowDbError(err);
+    }
+  }
+
+  // [Work Order lifecycle] "Prevent an inconsistent state such as
+  // Work Order = completed + Work Session = still open." Checked BEFORE
+  // the update is applied, only when this request is actually setting
+  // status to completed (an unrelated PATCH -- e.g. editing notes on an
+  // already-completed Work Order -- doesn't re-check, since nothing about
+  // its completion is changing). Rejects with a clear 409 rather than
+  // silently auto-closing the session -- follows the exact same
+  // "reject, don't guess" pattern TechnicianReportService already uses for
+  // "you must check out before creating a report" (§17/§40), not a new
+  // workflow.
+  async update(id: string, dto: UpdateWorkOrderDto): Promise<WorkOrderWithProgress | null> {
+    if (dto.status === WorkOrderStatus.COMPLETED) {
+      const openSession = await this.workSessionRepository.findOne({
+        where: { workOrderId: id, checkOutAt: IsNull() },
+      });
+      if (openSession) {
+        throw new ConflictException(
+          `Cannot mark Work Order ${id} as completed while Work Session ${openSession.id} is still open -- check out first.`,
+        );
+      }
+    }
+    // technicianIds isn't a WorkOrder column -- WorkOrderController
+    // reconciles it separately via syncTechnicians(), same as create().
+    const { technicianIds: _technicianIds, ...rest } = dto;
+    try {
+      // actualCost is never written here either -- see create() above.
+      await this.workOrderRepository.update(
+        { id },
+        {
+          ...rest,
+          estimatedHours: rest.estimatedHours?.toString(),
+          actualHours: rest.actualHours?.toString(),
+          estimatedCost: rest.estimatedCost?.toString(),
+        },
+      );
+    } catch (err) {
+      rethrowDbError(err);
+    }
+    return this.findOne(id);
+  }
+
+  // operations.technician_reports.work_order_id is ON DELETE SET NULL, so
+  // deleting a work order never orphans a report -- it just clears the
+  // reference. operations.job_parts.work_order_id is ON DELETE CASCADE,
+  // so any attached job parts are deleted with it.
+  async remove(id: string): Promise<void> {
+    try {
+      await this.workOrderRepository.delete({ id });
+    } catch (err) {
+      rethrowDbError(err);
+    }
+  }
+
+  // claude_prompt.txt ("Backend phase 2 of the ship-repair project
+  // system"), Part 2, item 2: "GET (list that project's work orders)."
+  // New, additive method -- findAll()/findByIds() above are untouched.
+  async findByProjectId(projectId: string): Promise<WorkOrderWithProgress[]> {
+    const workOrders = await this.workOrderRepository.find({ where: { projectId }, order: { createdAt: 'DESC' } });
+    const withProgress = await this.attachProgressToAll(workOrders);
+    return this.attachTechniciansToAll(withProgress);
+  }
+
+  // claude_prompt.txt ("Backend phase 2 of the ship-repair project
+  // system"), Part 2, item 2: "number comes from the automatic sequence
+  // (Part 1 File A(f))... type is always 'other'... do not accept number,
+  // type, createdBy, or projectId in the body." Both are set here, never
+  // by the caller. number itself is never assigned -- operations.
+  // work_orders.number now has a DB-level DEFAULT (the new sequence), so
+  // simply omitting it from the INSERT lets the database generate it, the
+  // same lesson item-lots.service.ts's own create() already documents for
+  // lotNo.
+  //
+  // claude_prompt.txt ("Atomic technician assignment on the new work-order
+  // routes"): the work-order insert and the technician sync now happen in
+  // one transaction. If `technicianIds` names a nonexistent user,
+  // syncTechnicians()'s own insert fails with a real FK violation
+  // (work_assignments_user_id_fkey) -- that failure rolls the whole
+  // transaction back (no work-order row left behind) and is caught by the
+  // same try/catch -> rethrowDbError every other failure here already
+  // goes through, surfacing as a clean 409, not an unwrapped 500. The
+  // final read (findOne(), existing/unchanged) happens only after the
+  // transaction has committed, so it sees the real generated `number` and
+  // the real technician list in one pass -- no separate re-fetch-for-the-
+  // number step needed any more.
+  async createForProject(
+    input: CreateWorkOrderForProjectInput,
+    technicianIds: string[] | undefined,
+    actingUserId: string,
+  ): Promise<WorkOrderWithProgress> {
+    let savedId: string;
+    try {
+      savedId = await this.dataSource.transaction(async (manager) => {
+        const workOrderRepo = manager.getRepository(WorkOrder);
+        const entity = workOrderRepo.create({
+          title: input.title,
+          description: input.description ?? null,
+          type: WorkOrderType.OTHER,
+          workTypeId: input.workTypeId ?? null,
+          priority: input.priority,
+          status: input.status,
+          projectId: input.projectId,
+          scheduleStart: input.scheduleStart,
+          scheduleEnd: input.scheduleEnd,
+          billable: input.billable,
+          notes: input.notes ?? null,
+          createdBy: input.createdBy,
+        });
+        const saved = await workOrderRepo.save(entity);
+        if (technicianIds !== undefined) {
+          await this.syncTechnicians(saved.id, technicianIds, actingUserId, manager);
+        }
+        return saved.id;
+      });
+    } catch (err) {
+      rethrowDbError(err);
+    }
+    return (await this.findOne(savedId!))!;
+  }
+
+  // claude_prompt.txt ("Backend phase 2 of the ship-repair project
+  // system"), Part 2, item 2: same completed-status/open-session guard as
+  // update() above, duplicated rather than extracted into a shared
+  // private helper -- the task's own hard rule says not to change the
+  // behavior of update() or any other existing WorkOrderService method,
+  // and refactoring its internals to call a shared helper still means
+  // editing its source; a few duplicated lines is the smaller risk.
+  // number/type/projectId/createdBy are never touched by this method --
+  // not in UpdateWorkOrderForProjectInput's shape at all.
+  //
+  // claude_prompt.txt ("Atomic technician assignment on the new work-order
+  // routes"): same transactional treatment as createForProject() above --
+  // the field update and the technician sync either both apply or neither
+  // does. The open-session guard still runs BEFORE the transaction starts
+  // (unchanged from before), since it's a precondition check, not a write.
+  async updateForProject(
+    id: string,
+    dto: UpdateWorkOrderForProjectInput,
+    technicianIds: string[] | undefined,
+    actingUserId: string,
+  ): Promise<WorkOrderWithProgress | null> {
+    if (dto.status === WorkOrderStatus.COMPLETED) {
+      const openSession = await this.workSessionRepository.findOne({
+        where: { workOrderId: id, checkOutAt: IsNull() },
+      });
+      if (openSession) {
+        throw new ConflictException(
+          `Cannot mark Work Order ${id} as completed while Work Session ${openSession.id} is still open -- check out first.`,
+        );
+      }
+    }
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const workOrderRepo = manager.getRepository(WorkOrder);
+        await workOrderRepo.update({ id }, { ...dto });
+        if (technicianIds !== undefined) {
+          await this.syncTechnicians(id, technicianIds, actingUserId, manager);
+        }
+      });
+    } catch (err) {
+      rethrowDbError(err);
+    }
+    return this.findOne(id);
+  }
+}

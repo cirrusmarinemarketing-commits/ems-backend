@@ -1,0 +1,1 @@
+// PaginationDto - scaffold only

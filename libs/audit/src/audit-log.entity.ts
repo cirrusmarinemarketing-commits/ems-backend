@@ -1,0 +1,1 @@
+// AuditLogEntry entity - scaffold only
