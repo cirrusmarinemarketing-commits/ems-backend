@@ -1,0 +1,362 @@
+### Cirrus EMS API — GET (read) endpoint tests
+### Format: VS Code "REST Client" extension (or IntelliJ HTTP Client) — each
+### block starting with ### is one runnable request, "Send Request" appears
+### above each one in supported editors.
+###
+### First-time database setup (skip if "cirrus_db" already exists):
+###   1. Run database/create_database.sql once, connected to any existing
+###      database (e.g. the default "postgres" db) — creates "cirrus_db".
+###      If it already exists this errors "already exists" — safe to ignore.
+###   2. Connect to "cirrus_db" specifically, then run database/schema.sql.
+###      (In pgAdmin: select "cirrus_db" in the tree before opening the Query
+###      Tool. Both files are plain SQL — no psql-only meta-commands — so
+###      they run the same way in pgAdmin, DBeaver, or `psql -f`.)
+### Then start the server: cd ems-backend && npm run start
+### All endpoints below are read-only (no POST/PATCH/DELETE exist yet).
+
+@baseUrl = http://localhost:3000/api/v1/ems
+
+### Health
+GET {{baseUrl}}/health
+
+### ============================================================
+### Overview
+### ============================================================
+
+### Dashboard summary
+GET {{baseUrl}}/overview/dashboard
+
+### Calendar - upcoming items
+GET {{baseUrl}}/overview/calendar/upcoming
+
+### Reminders (DATABASE_V2.md §22 -- a real, separate, trimmed-down capability, not folded into notifications)
+GET {{baseUrl}}/overview/reminders
+
+### Reminders - by id
+GET {{baseUrl}}/overview/reminders/00000000-0000-0000-0000-000000000000
+
+### Activity feed
+GET {{baseUrl}}/overview/activity-feed
+
+### Activity feed - by id
+GET {{baseUrl}}/overview/activity-feed/00000000-0000-0000-0000-000000000000
+
+### Notifications
+GET {{baseUrl}}/overview/notifications
+
+### Notifications - by id
+GET {{baseUrl}}/overview/notifications/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Workforce
+### ============================================================
+
+### Team members
+GET {{baseUrl}}/team-members
+
+### Team members - by id
+GET {{baseUrl}}/team-members/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Projects & Time
+### ============================================================
+
+### Projects
+GET {{baseUrl}}/projects
+
+### Projects - by id
+GET {{baseUrl}}/projects/00000000-0000-0000-0000-000000000000
+
+### Tasks
+GET {{baseUrl}}/projects/tasks
+
+### Tasks - by id
+GET {{baseUrl}}/projects/tasks/00000000-0000-0000-0000-000000000000
+
+### Time entries
+GET {{baseUrl}}/time-tracking
+
+### Time entries - by id
+GET {{baseUrl}}/time-tracking/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Work Orders & Field Work
+### ============================================================
+
+### Work orders
+GET {{baseUrl}}/work-orders
+
+### Work orders - by id
+GET {{baseUrl}}/work-orders/00000000-0000-0000-0000-000000000000
+
+### Scheduled jobs
+GET {{baseUrl}}/work-orders/scheduling
+
+### Scheduled jobs - by id
+GET {{baseUrl}}/work-orders/scheduling/00000000-0000-0000-0000-000000000000
+
+### Technician reports
+GET {{baseUrl}}/technician-reports
+
+### Technician reports - by id
+GET {{baseUrl}}/technician-reports/00000000-0000-0000-0000-000000000000
+
+### Maintenance schedules
+GET {{baseUrl}}/maintenance
+
+### Maintenance schedules - by id
+GET {{baseUrl}}/maintenance/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Job Parts (Inventory addendum) — single source of truth for service
+### parts on both work orders and technician reports, replaces the removed
+### work-orders/parts and technician-reports/parts. See
+### INVENTORY_PARTS_PROPOSAL.md.
+### ============================================================
+
+### Job parts
+GET {{baseUrl}}/job-parts
+
+### Job parts - by id
+GET {{baseUrl}}/job-parts/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Inventory (Inventory addendum) — minimal service-parts stock ledger
+### ============================================================
+
+### Inventory items (catalog)
+GET {{baseUrl}}/inventory/items
+
+### Inventory items - by id
+GET {{baseUrl}}/inventory/items/00000000-0000-0000-0000-000000000000
+
+### Stock movements (append-only ledger)
+GET {{baseUrl}}/inventory/stock-movements
+
+### Stock movements - by id
+GET {{baseUrl}}/inventory/stock-movements/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Attendance & Leave
+### ============================================================
+
+### Attendance records
+GET {{baseUrl}}/attendance
+
+### Attendance records - by id
+GET {{baseUrl}}/attendance/00000000-0000-0000-0000-000000000000
+
+### Clock attendance events
+GET {{baseUrl}}/attendance/clock
+
+### Clock attendance events - by id
+GET {{baseUrl}}/attendance/clock/00000000-0000-0000-0000-000000000000
+
+### Leave requests
+GET {{baseUrl}}/leave
+
+### Leave requests - by id
+GET {{baseUrl}}/leave/00000000-0000-0000-0000-000000000000
+
+### Leave balances
+GET {{baseUrl}}/leave/balances
+
+### Leave balances - by id
+GET {{baseUrl}}/leave/balances/00000000-0000-0000-0000-000000000000
+
+### Leave balance ledger (append-only)
+GET {{baseUrl}}/leave/ledger
+
+### Leave balance ledger - by id
+GET {{baseUrl}}/leave/ledger/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Payroll & Expenses
+### ============================================================
+
+### Payroll records
+GET {{baseUrl}}/payroll
+
+### Payroll records - by id
+GET {{baseUrl}}/payroll/00000000-0000-0000-0000-000000000000
+
+### Expense claims
+GET {{baseUrl}}/expense-claims
+
+### Expense claims - by id
+GET {{baseUrl}}/expense-claims/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Finance
+### ============================================================
+
+### Chart of accounts
+GET {{baseUrl}}/finance/accounts
+
+### Chart of accounts - by id
+GET {{baseUrl}}/finance/accounts/00000000-0000-0000-0000-000000000000
+
+### Journal entries
+GET {{baseUrl}}/finance/journal-entries
+
+### Journal entries - by id
+GET {{baseUrl}}/finance/journal-entries/00000000-0000-0000-0000-000000000000
+
+### Budgets
+GET {{baseUrl}}/finance/budgets
+
+### Budgets - by id
+GET {{baseUrl}}/finance/budgets/00000000-0000-0000-0000-000000000000
+
+### Petty cash
+GET {{baseUrl}}/finance/petty-cash
+
+### Petty cash - by id
+GET {{baseUrl}}/finance/petty-cash/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Documents
+### ============================================================
+
+### Contracts
+GET {{baseUrl}}/documents/contracts
+
+### Contracts - by id
+GET {{baseUrl}}/documents/contracts/00000000-0000-0000-0000-000000000000
+
+### Shared documents
+GET {{baseUrl}}/documents/shared-documents
+
+### Shared documents - by id
+GET {{baseUrl}}/documents/shared-documents/00000000-0000-0000-0000-000000000000
+
+### Document templates
+GET {{baseUrl}}/documents/templates
+
+### Document templates - by id
+GET {{baseUrl}}/documents/templates/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Assets & Fleet
+### ============================================================
+
+### Assets
+GET {{baseUrl}}/assets
+
+### Assets - by id
+GET {{baseUrl}}/assets/00000000-0000-0000-0000-000000000000
+
+### Tools
+GET {{baseUrl}}/assets/tools
+
+### Tools - by id
+GET {{baseUrl}}/assets/tools/00000000-0000-0000-0000-000000000000
+
+### Tool checkouts
+GET {{baseUrl}}/assets/tools/checkouts
+
+### Tool checkouts - by id
+GET {{baseUrl}}/assets/tools/checkouts/00000000-0000-0000-0000-000000000000
+
+### Tool maintenance
+GET {{baseUrl}}/assets/tools/maintenance
+
+### Tool maintenance - by id
+GET {{baseUrl}}/assets/tools/maintenance/00000000-0000-0000-0000-000000000000
+
+### Vehicles
+GET {{baseUrl}}/fleet
+
+### Vehicles - by id
+GET {{baseUrl}}/fleet/00000000-0000-0000-0000-000000000000
+
+### Vehicle logs
+GET {{baseUrl}}/fleet/logs
+
+### Vehicle logs - by id
+GET {{baseUrl}}/fleet/logs/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Safety & Training
+### ============================================================
+
+### Safety incidents
+GET {{baseUrl}}/safety
+
+### Safety incidents - by id
+GET {{baseUrl}}/safety/00000000-0000-0000-0000-000000000000
+
+### QC inspections
+GET {{baseUrl}}/safety/quality-control
+
+### QC inspections - by id
+GET {{baseUrl}}/safety/quality-control/00000000-0000-0000-0000-000000000000
+
+### Training records
+GET {{baseUrl}}/training
+
+### Training records - by id
+GET {{baseUrl}}/training/00000000-0000-0000-0000-000000000000
+
+### Certifications
+GET {{baseUrl}}/training/certifications
+
+### Certifications - by id
+GET {{baseUrl}}/training/certifications/00000000-0000-0000-0000-000000000000
+
+### KPI goals
+GET {{baseUrl}}/kpi
+
+### KPI goals - by id
+GET {{baseUrl}}/kpi/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Settings
+### ============================================================
+
+### Organization (singleton)
+GET {{baseUrl}}/settings/organization
+
+### Notification preferences
+GET {{baseUrl}}/settings/notification-preferences
+
+### Workflow automation rules
+GET {{baseUrl}}/settings/workflow-rules
+
+### Audit logs
+GET {{baseUrl}}/settings/audit-logs
+
+### Roles
+GET {{baseUrl}}/settings/roles
+
+### Permissions catalog
+GET {{baseUrl}}/settings/permissions
+
+### Modules registry
+GET {{baseUrl}}/settings/modules
+
+### ============================================================
+### User Access
+### ============================================================
+
+### Users
+GET {{baseUrl}}/user-access/users
+
+### Users with their assigned roles (joined)
+GET {{baseUrl}}/user-access/users/roles
+
+### User invites
+GET {{baseUrl}}/user-access/invites
+
+### User invites - by id
+GET {{baseUrl}}/user-access/invites/00000000-0000-0000-0000-000000000000
+
+### ============================================================
+### Embedded AI (stubs — return { status: "not_implemented" })
+### ============================================================
+
+### HR Assistant status
+GET {{baseUrl}}/hr-assistant
+
+### Workflow Automator status
+GET {{baseUrl}}/workflow-automator

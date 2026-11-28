@@ -1,0 +1,578 @@
+
+> ems-backend@0.1.0 start
+> ts-node -r tsconfig-paths/register apps/ems-api/src/main.ts
+
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +42ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mOverviewModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mInventoryModule dependencies initialized[39m[38;5;3m +2ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mFinanceModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDocumentsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSettingsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSalesModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mProcurementModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPortalModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDiscoveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mScheduleModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mInventoryClientModule dependencies initialized[39m[38;5;3m +32ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mJwtModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmCoreModule dependencies initialized[39m[38;5;3m +82ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHealthModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTypeOrmModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHrAssistantModule dependencies initialized[39m[38;5;3m +12ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mWorkflowAutomatorModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mStorageModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDashboardModule dependencies initialized[39m[38;5;3m +2ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCalendarModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuthModule dependencies initialized[39m[38;5;3m +2ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mActivityLogEntryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNotificationModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mReminderModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mUserInviteModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTaskModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mScheduledJobModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mWorkingScheduleModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mInventoryItemModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mStockMovementModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mItemCategoryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mUnitModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTimeEntryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mLeaveBalanceModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mLeaveBalanceAdjustmentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPayrollRecordModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mExpenseClaimModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAccountModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mJournalEntryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mBudgetModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPettyCashEntryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mContractModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSharedDocumentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDocTemplateModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mToolCheckoutModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mToolMaintenanceModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mVehicleLogModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mMaintenanceScheduleModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mQcInspectionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCertificationModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mKpiGoalModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mOrganizationModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNotificationPreferenceModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mWorkflowRuleModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAuditLogModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRoleModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPermissionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSystemModuleModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mClientModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mContactModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mInteractionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRecurringTemplateModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mRecurringTemplateLineModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mInvoiceModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mInvoiceLineModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPaymentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mQuotationModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mQuotationLineModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSupplierModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mQuoteRequestModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mQuoteRequestLineModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSupplierQuoteModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSupplierQuoteLineModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPurchaseOrderModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPurchaseOrderLineModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mClientAccessTokenModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mClientFeedbackModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mWorkProgressModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCompensationModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPayrollComponentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPayrollLineItemModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPayrollPolicyModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPayrollCalculationSnapshotModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mUserAccessModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mProjectsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAttendanceRecordModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAssetModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mVehicleModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mSafetyIncidentModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTrainingRecordModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mLeaveRequestModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mToolModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mWorkAssignmentModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mWorkOrderModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTeamMemberModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mClockAttendanceModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mPayrollPeriodModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mWorkSessionModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mTechnicianReportModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAutoCloseSessionsModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mJobPartModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mHealthController {/api/v1/ems/health}:[39m[38;5;3m +6ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/health, GET} route[39m[38;5;3m +2ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mDashboardController {/api/v1/ems/overview/dashboard}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/overview/dashboard, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuthController {/api/v1/ems/auth}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/auth/login, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/auth/me, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mActivityLogEntryController {/api/v1/ems/overview/activity-feed}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/overview/activity-feed, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/overview/activity-feed/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mNotificationController {/api/v1/ems/overview/notifications}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/overview/notifications, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/overview/notifications/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCalendarController {/api/v1/ems/overview/calendar}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/overview/calendar/upcoming, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mReminderController {/api/v1/ems/overview/reminders}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/overview/reminders, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/overview/reminders/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTeamMemberController {/api/v1/ems/team-members}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/team-members, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/team-members/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/team-members, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/team-members/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mUserAccessController {/api/v1/ems/user-access}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/user-access/users, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/user-access/users/roles, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/user-access/users/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/roles, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/user-access/users, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/user-access/users/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/user-access/users/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/roles, PUT} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mUserInviteController {/api/v1/ems/user-access/invites}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/user-access/invites, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/user-access/invites/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mProjectsController {/api/v1/ems/projects}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/projects, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/projects/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/projects, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/projects/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/projects/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTaskController {/api/v1/ems/projects/tasks}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/projects/tasks, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/projects/tasks/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mWorkOrderController {/api/v1/ems/work-orders}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-orders, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-orders/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-orders, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-orders/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-orders/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mScheduledJobController {/api/v1/ems/work-orders/scheduling}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-orders/scheduling, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-orders/scheduling/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-orders/scheduling, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-orders/scheduling/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-orders/scheduling/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mWorkAssignmentController {/api/v1/ems/work-assignments}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-assignments, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-assignments/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-assignments, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-assignments/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-assignments/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTechnicianReportController {/api/v1/ems/technician-reports}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/technician-reports, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/technician-reports/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/technician-reports, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/technician-reports/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/technician-reports/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mWorkSessionController {/api/v1/ems/work-sessions}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-sessions, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-sessions/active, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-sessions/pending-reports, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-sessions/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-sessions/check-in, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-sessions/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/check-out, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-sessions/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/start, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-sessions/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/cancel, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-sessions/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-sessions/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mClockAttendanceController {/api/v1/ems/attendance/clock}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/attendance/clock, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/attendance/clock/status, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/attendance/clock/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/attendance/clock/check-in, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/attendance/clock/check-out, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mWorkingScheduleController {/api/v1/ems/working-schedules}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/working-schedules, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/working-schedules/current, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/working-schedules/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/working-schedules, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mJobPartController {/api/v1/ems/job-parts}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts/warehouses, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts/summary, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/request, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/issue, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/use, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/usages, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/usage-breakdown, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/return, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/cancel, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/job-parts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mInventoryItemController {/api/v1/ems/inventory/items}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/inventory/items, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/inventory/items/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/inventory/items, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/inventory/items/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/inventory/items/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mStockMovementController {/api/v1/ems/inventory/stock-movements}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/inventory/stock-movements, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/inventory/stock-movements/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/inventory/stock-movements, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mItemCategoryController {/api/v1/ems/inventory/item-categories}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/inventory/item-categories, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mUnitController {/api/v1/ems/inventory/units}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/inventory/units, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTimeEntryController {/api/v1/ems/time-tracking}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/time-tracking, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/time-tracking/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAttendanceRecordController {/api/v1/ems/attendance}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/attendance, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/attendance/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mLeaveRequestController {/api/v1/ems/leave}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/leave, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/leave/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/leave, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/leave/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/approve, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/leave/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/reject, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mLeaveBalanceController {/api/v1/ems/leave/balances}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/leave/balances, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/leave/balances/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mLeaveBalanceAdjustmentController {/api/v1/ems/leave/ledger}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/leave/ledger, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/leave/ledger/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPayrollRecordController {/api/v1/ems/payroll}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/review, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/approve, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/pay, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mExpenseClaimController {/api/v1/ems/expense-claims}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/expense-claims, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/expense-claims/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAccountController {/api/v1/ems/finance/accounts}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/finance/accounts, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/finance/accounts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mJournalEntryController {/api/v1/ems/finance/journal-entries}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/finance/journal-entries, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/finance/journal-entries/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mBudgetController {/api/v1/ems/finance/budgets}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/finance/budgets, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/finance/budgets/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPettyCashEntryController {/api/v1/ems/finance/petty-cash}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/finance/petty-cash, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/finance/petty-cash/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mContractController {/api/v1/ems/documents/contracts}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/documents/contracts, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/documents/contracts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSharedDocumentController {/api/v1/ems/documents/shared-documents}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/documents/shared-documents, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/documents/shared-documents/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mDocTemplateController {/api/v1/ems/documents/templates}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/documents/templates, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/documents/templates/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAssetController {/api/v1/ems/assets}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/assets, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/assets/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mToolController {/api/v1/ems/assets/tools}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/assets/tools, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/assets/tools/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mToolCheckoutController {/api/v1/ems/assets/tools/checkouts}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/assets/tools/checkouts, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/assets/tools/checkouts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mToolMaintenanceController {/api/v1/ems/assets/tools/maintenance}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/assets/tools/maintenance, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/assets/tools/maintenance/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mVehicleController {/api/v1/ems/fleet}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/fleet, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/fleet/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mVehicleLogController {/api/v1/ems/fleet/logs}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/fleet/logs, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/fleet/logs/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mMaintenanceScheduleController {/api/v1/ems/maintenance}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/maintenance, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/maintenance/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSafetyIncidentController {/api/v1/ems/safety}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/safety, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/safety/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mQcInspectionController {/api/v1/ems/safety/quality-control}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/safety/quality-control, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/safety/quality-control/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mTrainingRecordController {/api/v1/ems/training}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/training, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/training/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCertificationController {/api/v1/ems/training/certifications}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/training/certifications, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/training/certifications/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mKpiGoalController {/api/v1/ems/kpi}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/kpi, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/kpi/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mOrganizationController {/api/v1/ems/settings/organization}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/organization, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/organization/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mNotificationPreferenceController {/api/v1/ems/settings/notification-preferences}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/notification-preferences, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/notification-preferences/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mWorkflowRuleController {/api/v1/ems/settings/workflow-rules}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/workflow-rules, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/workflow-rules/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAuditLogController {/api/v1/ems/settings/audit-logs}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/audit-logs, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/audit-logs/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mRoleController {/api/v1/ems/settings/roles}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/roles, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/roles/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/roles/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/permissions, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/roles, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/roles/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/roles/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/roles/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/permissions, PUT} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPermissionController {/api/v1/ems/settings/permissions}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/permissions, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/permissions/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSystemModuleController {/api/v1/ems/settings/modules}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/modules, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/settings/modules/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mHrAssistantController {/api/v1/ems/hr-assistant}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/hr-assistant, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mWorkflowAutomatorController {/api/v1/ems/workflow-automator}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/workflow-automator, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mClientController {/api/v1/ems/crm/clients}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/clients, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/clients/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/clients, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/clients/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/clients/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mContactController {/api/v1/ems/crm/contacts}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/contacts, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/contacts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/contacts, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/contacts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/contacts/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mInteractionController {/api/v1/ems/crm/interactions}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/interactions, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/interactions/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/interactions, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/interactions/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/crm/interactions/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mRecurringTemplateController {/api/v1/ems/sales/recurring-templates}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/recurring-templates, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/recurring-templates/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/recurring-templates, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/recurring-templates/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/recurring-templates/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mRecurringTemplateLineController {/api/v1/ems/sales/recurring-template-lines}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/recurring-template-lines, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/recurring-template-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/recurring-template-lines, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/recurring-template-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/recurring-template-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mInvoiceController {/api/v1/ems/sales/invoices}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/invoices, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/invoices/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/invoices, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/invoices/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/invoices/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mInvoiceLineController {/api/v1/ems/sales/invoice-lines}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/invoice-lines, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/invoice-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/invoice-lines, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/invoice-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/invoice-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPaymentController {/api/v1/ems/sales/payments}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/payments, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/payments/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/payments, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mQuotationController {/api/v1/ems/sales/quotations}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/quotations, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/quotations/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/quotations, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/quotations/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/quotations/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mQuotationLineController {/api/v1/ems/sales/quotation-lines}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/quotation-lines, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/quotation-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/quotation-lines, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/quotation-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/sales/quotation-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSupplierController {/api/v1/ems/procurement/suppliers}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/suppliers, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/suppliers/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/suppliers, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/suppliers/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/suppliers/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mQuoteRequestController {/api/v1/ems/procurement/quote-requests}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/quote-requests, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/quote-requests/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/quote-requests, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/quote-requests/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/quote-requests/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mQuoteRequestLineController {/api/v1/ems/procurement/quote-request-lines}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/quote-request-lines, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/quote-request-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/quote-request-lines, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/quote-request-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/quote-request-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSupplierQuoteController {/api/v1/ems/procurement/supplier-quotes}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/supplier-quotes, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/supplier-quotes/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/supplier-quotes, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/supplier-quotes/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/supplier-quotes/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mSupplierQuoteLineController {/api/v1/ems/procurement/supplier-quote-lines}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/supplier-quote-lines, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/supplier-quote-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/supplier-quote-lines, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/supplier-quote-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/supplier-quote-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPurchaseOrderController {/api/v1/ems/procurement/purchase-orders}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/purchase-orders, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/purchase-orders/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/purchase-orders, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/purchase-orders/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/purchase-orders/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPurchaseOrderLineController {/api/v1/ems/procurement/purchase-order-lines}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/purchase-order-lines, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/purchase-order-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/purchase-order-lines, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/purchase-order-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/purchase-order-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/receive, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/procurement/purchase-order-lines/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mClientAccessTokenController {/api/v1/ems/portal/access-tokens}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/portal/access-tokens, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/portal/access-tokens/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/portal/access-tokens, POST} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/portal/access-tokens/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/portal/access-tokens/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mClientFeedbackController {/api/v1/ems/portal/feedback}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/portal/feedback, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/portal/feedback/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/portal/feedback, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mAutoCloseSessionsController {/api/v1/ems/work-sessions}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-sessions/auto-close/run, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mWorkProgressController {/api/v1/ems/work-progress-updates}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-progress-updates, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-progress-updates/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/work-progress-updates, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mCompensationController {/api/v1/ems/compensation}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/compensation, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/compensation/current, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/compensation/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/compensation, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPayrollComponentController {/api/v1/ems/payroll-components}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-components, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-components/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-components, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-components/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPayrollLineItemController {/api/v1/ems/payroll-line-items}:[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-line-items, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-line-items/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-line-items, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-line-items/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPayrollPeriodController {/api/v1/ems/payroll-periods}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-periods, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-periods/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-periods, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-periods/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), PATCH} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-periods/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), DELETE} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-periods/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/calculate, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-periods/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/review, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-periods/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/approve, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-periods/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/pay, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPayrollPolicyController {/api/v1/ems/payroll-policy}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-policy, GET} route[39m[38;5;3m +1ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-policy/current, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-policy/:id([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}), GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-policy, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mPayrollCalculationSnapshotController {/api/v1/ems/payroll-calculation-snapshots}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/payroll-calculation-snapshots, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RoutesResolver] [39m[32mStorageController {/api/v1/ems/storage}:[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/storage/uploads, POST} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[RouterExplorer] [39m[32mMapped {/api/v1/ems/storage/files/*, GET} route[39m[38;5;3m +0ms[39m
+[32m[Nest] 6924  - [39m30/09/2569 11:22:59 [32m    LOG[39m [38;5;3m[NestApplication] [39m[32mNest application successfully started[39m[38;5;3m +17ms[39m
+EMS API listening on http://localhost:3000/api/v1/ems
