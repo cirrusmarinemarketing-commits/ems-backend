@@ -21,6 +21,16 @@ import {
 } from '../../../common/enums/user.enums';
 
 export class CreateUserDto {
+  // [Company/department/role rules, claude_prompt.txt] "Every account
+  // belongs to a company." Optional at the DTO level, not because it is
+  // optional in practice -- a department member's company is derived
+  // server-side from the chosen department (the database trigger does
+  // the same), so only an account with no department (a system account)
+  // must actually supply this. UserAccessService enforces that.
+  @IsOptional()
+  @IsUuidLike()
+  companyId?: string;
+
   @IsString()
   name: string;
 
@@ -44,15 +54,26 @@ export class CreateUserDto {
   @IsBoolean()
   isActive?: boolean;
 
-  // [HR module creation flows, claude_prompt.txt] "Every account must have
-  // a department... Create-user: make department required." Previously
-  // optional; a missing/empty value now fails DTO validation before
-  // UserAccessService.resolveDepartmentId is ever reached (that method's
-  // own "no department -> null" branch exists only for updateUser's
-  // department-stays-unchanged case, unchanged here).
+  // [Company/department/role rules, claude_prompt.txt] "Two account
+  // types: department member... and system account (... no department)."
+  // A department is no longer always required -- a system account
+  // legitimately has none. `department` (legacy name/code lookup) is kept
+  // for existing callers (PersonFormDialog, HrAccountFormDialog); new
+  // callers should prefer `departmentId` below. Both optional; service
+  // enforces "a system account has neither" / "a department member has
+  // exactly one" together with companyId and roleIds.
+  @IsOptional()
   @IsString()
   @MinLength(1)
-  department: string;
+  department?: string;
+
+  // [Company/department/role rules, claude_prompt.txt] "Create-account
+  // accepts companyId, departmentId (nullable) and roleIds." Preferred
+  // over `department` (name/code) for new callers -- CreateAccountWizard
+  // already has the department's real id from its own department list.
+  @IsOptional()
+  @IsUuidLike()
+  departmentId?: string | null;
 
   @IsOptional()
   @IsString()

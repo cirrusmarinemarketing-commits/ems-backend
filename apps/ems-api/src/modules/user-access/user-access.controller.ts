@@ -22,6 +22,8 @@ import { UserAccessService } from './user-access.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { ReplaceUserRolesDto } from './dto/replace-user-roles.dto';
+import { ConvertToSystemAccountDto } from './dto/convert-to-system-account.dto';
+import { ConvertToDepartmentMemberDto } from './dto/convert-to-department-member.dto';
 
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '../auth/guards/permission.guard';
@@ -137,6 +139,48 @@ export class UserAccessController {
       id,
       dto.roleIds,
       user.id,
+    );
+  }
+
+  // --------------------------------------------------
+  // ACCOUNT TYPE CONVERSION
+  // --------------------------------------------------
+
+  // [Company/department/role rules, claude_prompt.txt] Rule 6. Same
+  // guard/permission as every other account-mutating route on this
+  // controller -- an existing guard, not a new one.
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('user_access.update')
+  @Post(`users/${UUID_PARAM}/convert-to-system-account`)
+  @HttpCode(204)
+  async convertToSystemAccount(
+    @Param('id') id: string,
+    @Body() dto: ConvertToSystemAccountDto,
+    @CurrentUser() user: User,
+  ) {
+    await this.userAccessService.convertToSystemAccount(
+      id,
+      dto.roleIds,
+      user.id,
+      dto.note,
+    );
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('user_access.update')
+  @Post(`users/${UUID_PARAM}/convert-to-department-member`)
+  @HttpCode(204)
+  async convertToDepartmentMember(
+    @Param('id') id: string,
+    @Body() dto: ConvertToDepartmentMemberDto,
+    @CurrentUser() user: User,
+  ) {
+    await this.userAccessService.convertToDepartmentMember(
+      id,
+      dto.departmentId,
+      dto.roleIds,
+      user.id,
+      dto.note,
     );
   }
 
