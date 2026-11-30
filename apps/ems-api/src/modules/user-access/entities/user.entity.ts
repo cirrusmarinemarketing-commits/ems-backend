@@ -124,6 +124,17 @@ export class User {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
+  // [Company/department/role rules, claude_prompt.txt] "core.users.
+  // company_id is NOT NULL (FK to core.companies). A trigger fills
+  // company_id from the department whenever department_id is set." Plain
+  // uuid column, no relation decorator, matching this codebase's existing
+  // convention for every other companyId column.
+  @Column({
+    name: 'company_id',
+    type: 'uuid',
+  })
+  companyId: string;
+
   @Column({
     name: 'department_id',
     type: 'uuid',

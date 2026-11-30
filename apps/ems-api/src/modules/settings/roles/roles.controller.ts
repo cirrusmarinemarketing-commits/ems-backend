@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Put, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Put, Query, UseGuards } from '@nestjs/common';
 import { RoleService } from './roles.service';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
@@ -17,9 +17,15 @@ export class RoleController {
 
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('settings.read')
+  // GET /settings/roles
+  // GET /settings/roles?departmentId=...
+  // GET /settings/roles?systemOnly=true
   @Get()
-  findAll() {
-    return this.service.findAllWithUserCounts();
+  findAll(
+    @Query('departmentId') departmentId?: string,
+    @Query('systemOnly') systemOnly?: string,
+  ) {
+    return this.service.findAllWithUserCounts(departmentId, systemOnly === 'true');
   }
 
   @UseGuards(JwtAuthGuard, PermissionGuard)

@@ -25,7 +25,7 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
 import { hashPassword } from '../../common/password.util';
-import { rethrowEmployeeCodeOrDbError } from '../../common/db-error.util';
+import { rethrowDbError, rethrowEmployeeCodeOrDbError } from '../../common/db-error.util';
 import { deleteUserWithNoHistory } from '../../common/user-deletion.util';
 import { attachIsTechnician } from '../../common/attach-is-technician.util';
 import {
@@ -122,6 +122,7 @@ export class UserAccessService {
       `
       SELECT
         u.id,
+        u.company_id AS "companyId",
         u.department_id AS "departmentId",
         u.created_at AS "createdAt",
         u.updated_at AS "updatedAt",
@@ -241,7 +242,7 @@ export class UserAccessService {
   }
 
   // --------------------------------------------------
-  // DEPARTMENT
+  // DEPARTMENT / COMPANY
   // --------------------------------------------------
 
   private async resolveDepartmentId(
@@ -272,6 +273,152 @@ export class UserAccessService {
     }
 
     return rows[0].id;
+  }
+
+  // [Company/department/role rules, claude_prompt.txt] Fetches a
+  // department by its real id (the new `departmentId` field) and returns
+  // its own companyId, needed to validate "the department belongs to the
+  // company" and to derive a department member's companyId server-side.
+  private async resolveDepartmentById(
+    departmentId: string,
+    manager: EntityManager,
+  ): Promise<{ id: string; name: string; companyId: string }> {
+    const rows: { id: string; name: string; company_id: string }[] =
+      await manager.query(
+        `
+        SELECT id, name, company_id
+        FROM core.departments
+        WHERE id = $1
+          AND is_active = true
+        LIMIT 1
+        `,
+        [departmentId],
+      );
+
+    if (!rows.length) {
+      throw new BadRequestException(
+        `Department ${departmentId} does not exist or is inactive`,
+      );
+    }
+
+    return { id: rows[0].id, name: rows[0].name, companyId: rows[0].company_id };
+  }
+
+  // Unifies the two department-lookup paths (new `departmentId`, legacy
+  // `department` name/code) into one shape, carrying the department's own
+  // companyId along with it -- `null` means no department at all (a
+  // system account).
+  private async resolveDepartmentForAccount(
+    input: { departmentId?: string | null; department?: string },
+    manager: EntityManager,
+  ): Promise<{ id: string; companyId: string } | null> {
+    if (input.departmentId) {
+      return this.resolveDepartmentById(input.departmentId, manager);
+    }
+
+    if (input.department) {
+      const id = await this.resolveDepartmentId(input.department, manager);
+      if (!id) return null;
+      const rows: { company_id: string }[] = await manager.query(
+        `SELECT company_id FROM core.departments WHERE id = $1`,
+        [id],
+      );
+      return { id, companyId: rows[0].company_id };
+    }
+
+    return null;
+  }
+
+  // [Company/department/role rules, claude_prompt.txt] "A user without a
+  // department must be given company_id explicitly" -- existence check
+  // only, so a bad id gets a clean 400 instead of a raw FK violation.
+  private async assertCompanyExists(
+    companyId: string,
+    manager: EntityManager,
+  ): Promise<void> {
+    const rows: { id: string }[] = await manager.query(
+      `SELECT id FROM core.companies WHERE id = $1`,
+      [companyId],
+    );
+
+    if (!rows.length) {
+      throw new BadRequestException(
+        `Company ${companyId} does not exist`,
+      );
+    }
+  }
+
+  // [Company/department/role rules, claude_prompt.txt] Rules 2-4: an
+  // account is either a department member (custom roles of that
+  // department only) or a system account (system roles only) -- never
+  // both. Mirrors the database's own mixing rule so a mismatch gets a
+  // clear 400 here instead of a raw trigger exception.
+  private assertRolesMatchAccountType(
+    roles: {
+      id: string;
+      name: string;
+      is_system_role: boolean;
+      department_id: string | null;
+    }[],
+    departmentId: string | null,
+  ): void {
+    for (const role of roles) {
+      if (departmentId) {
+        if (role.is_system_role) {
+          throw new BadRequestException(
+            `Role "${role.name}" is a system role and cannot be assigned to a department member`,
+          );
+        }
+        if (role.department_id !== departmentId) {
+          throw new BadRequestException(
+            `Role "${role.name}" does not belong to the selected department`,
+          );
+        }
+      } else if (!role.is_system_role) {
+        throw new BadRequestException(
+          `Role "${role.name}" is a department role and cannot be assigned to a system account`,
+        );
+      }
+    }
+  }
+
+  private async fetchRolesOrThrow(
+    roleIds: string[],
+    manager: EntityManager,
+  ): Promise<
+    {
+      id: string;
+      name: string;
+      description: string | null;
+      is_system_role: boolean;
+      department_id: string | null;
+    }[]
+  > {
+    const roles: {
+      id: string;
+      name: string;
+      description: string | null;
+      is_system_role: boolean;
+      department_id: string | null;
+    }[] = await manager.query(
+      `
+      SELECT id, name, description, is_system_role, department_id
+      FROM core.roles
+      WHERE id = ANY($1::uuid[])
+      FOR SHARE
+      `,
+      [roleIds],
+    );
+
+    if (roles.length !== roleIds.length) {
+      const foundIds = new Set(roles.map((role) => role.id));
+      const missingRoleId = roleIds.find((id) => !foundIds.has(id));
+      throw new BadRequestException(
+        `Role ${missingRoleId} does not exist`,
+      );
+    }
+
+    return roles;
   }
 
   // --------------------------------------------------
@@ -325,12 +472,6 @@ export class UserAccessService {
         );
       }
 
-      const departmentId =
-        await this.resolveDepartmentId(
-          dto.department,
-          tx,
-        );
-
       // Support both legacy roleId and new roleIds.
       const selectedRoleIds = dto.roleIds !== undefined
         ? dto.roleIds
@@ -338,58 +479,47 @@ export class UserAccessService {
           ? [dto.roleId]
           : [];
 
-      // Validate selected roles and department ownership.
-      if (selectedRoleIds.length > 0) {
-        const roles: {
-          id: string;
-          name: string;
-          is_system_role: boolean;
-          department_id: string | null;
-        }[] = await tx.query(
-          `
-          SELECT
-            id,
-            name,
-            is_system_role,
-            department_id
-          FROM core.roles
-          WHERE id = ANY($1::uuid[])
-          FOR SHARE
-          `,
-          [selectedRoleIds],
+      // [Company/department/role rules, claude_prompt.txt] Rule 3: "An
+      // account must always have at least one role: reject creation with
+      // no roles."
+      if (selectedRoleIds.length === 0) {
+        throw new BadRequestException(
+          'An account must have at least one role',
         );
-
-        if (roles.length !== selectedRoleIds.length) {
-          const foundIds = new Set(
-            roles.map((role) => role.id),
-          );
-
-          const missingRoleId = selectedRoleIds.find(
-            (id) => !foundIds.has(id),
-          );
-
-          throw new BadRequestException(
-            `Role ${missingRoleId} does not exist`,
-          );
-        }
-
-        for (const role of roles) {
-          // System roles are global.
-          if (role.is_system_role) {
-            continue;
-          }
-
-          // Custom roles must belong to the selected department.
-          if (
-            !departmentId ||
-            role.department_id !== departmentId
-          ) {
-            throw new BadRequestException(
-              `Custom Role "${role.name}" does not belong to the selected department`,
-            );
-          }
-        }
       }
+
+      const department = await this.resolveDepartmentForAccount(
+        dto,
+        tx,
+      );
+
+      const departmentId = department?.id ?? null;
+
+      // Rule 1 + the database's own "company_id must be given explicitly
+      // when there is no department" fact: a department member's company
+      // is derived from the department; a system account must supply one.
+      let companyId: string;
+
+      if (department) {
+        if (dto.companyId && dto.companyId !== department.companyId) {
+          throw new BadRequestException(
+            'The selected department does not belong to the selected company',
+          );
+        }
+        companyId = department.companyId;
+      } else {
+        if (!dto.companyId) {
+          throw new BadRequestException(
+            'companyId is required for an account with no department',
+          );
+        }
+        await this.assertCompanyExists(dto.companyId, tx);
+        companyId = dto.companyId;
+      }
+
+      // Validate selected roles match the account's type (rules 2 + 4).
+      const roles = await this.fetchRolesOrThrow(selectedRoleIds, tx);
+      this.assertRolesMatchAccountType(roles, departmentId);
 
       const passwordHash = await hashPassword(
         dto.password,
@@ -398,6 +528,7 @@ export class UserAccessService {
       const userRepo = tx.getRepository(User);
 
       const user = userRepo.create({
+        companyId,
         departmentId,
       });
 
@@ -634,6 +765,23 @@ export class UserAccessService {
             account.accessScope = dto.accessScope;
           }
 
+          // [Company/department/role rules, claude_prompt.txt] Rule 5:
+          // "a system account changes company directly ... a department
+          // member goes through the existing transfer flow." This PATCH
+          // path only ever allows the former -- a department member's
+          // company is derived from its department, so changing it here
+          // directly would desync the two until the next transfer.
+          if (dto.companyId !== undefined) {
+            if (user.departmentId !== null) {
+              throw new BadRequestException(
+                "A department member's company can only be changed through the department transfer flow",
+              );
+            }
+
+            await this.assertCompanyExists(dto.companyId, manager);
+            user.companyId = dto.companyId;
+          }
+
           if (dto.department !== undefined) {
             user.departmentId =
               await this.resolveDepartmentId(
@@ -793,6 +941,60 @@ export class UserAccessService {
     return (rows[0]?.count ?? 0) > 0;
   }
 
+  // [Company/department/role rules, claude_prompt.txt] Part 2: "the same
+  // 'last holder of the capability to manage roles/permissions' survival
+  // guard that replaceUserRoles already applies... reuse the existing
+  // guard logic; do not duplicate it." Extracted verbatim from
+  // `replaceUserRoles`'s own pre-existing check (same queries, same
+  // message), so `convertToSystemAccount`/`convertToDepartmentMember`
+  // below can call the exact same logic instead of a second copy of it.
+  private async assertSurvivesSettingsUpdateGuard(
+    userId: string,
+    newRoleIds: string[],
+  ): Promise<void> {
+    // claude_prompt.txt ("update the backend code so it matches this
+    // schema"): isActive moved to core.user_accounts.
+    const [account]: { is_active: boolean }[] = await this.dataSource.query(
+      `SELECT is_active FROM core.user_accounts WHERE user_id = $1`,
+      [userId],
+    );
+
+    if (!account?.is_active) return;
+
+    const grantsSettingsUpdate = await this.roleIdsGrantSettingsUpdate(
+      newRoleIds,
+    );
+
+    if (grantsSettingsUpdate) return;
+
+    const remaining = await this.countOtherActiveUsersWithSettingsUpdate(
+      userId,
+    );
+
+    if (remaining > 0) return;
+
+    const profile = await this.dataSource.query(
+      `
+      SELECT first_name, last_name, email
+      FROM core.user_profiles
+      WHERE user_id = $1
+      `,
+      [userId],
+    );
+
+    const displayName = profile.length
+      ? [profile[0].first_name, profile[0].last_name]
+          .filter(Boolean)
+          .join(' ') ||
+        profile[0].email ||
+        userId
+      : userId;
+
+    throw new ConflictException(
+      `Removing every settings.update-granting role from ${displayName} would leave zero active users able to manage roles and permissions`,
+    );
+  }
+
   async replaceUserRoles(
     userId: string,
     roleIds: string[],
@@ -806,53 +1008,26 @@ export class UserAccessService {
       );
     }
 
-    // claude_prompt.txt ("update the backend code so it matches this
-    // schema"): isActive moved to core.user_accounts.
-    const [account]: { is_active: boolean }[] = await this.dataSource.query(
-      `SELECT is_active FROM core.user_accounts WHERE user_id = $1`,
-      [userId],
+    // [Company/department/role rules, claude_prompt.txt] Rule 3: "reject
+    // removing the last role." Rule 4: roles must match this account's
+    // existing type (department member vs. system account) -- this path
+    // does not change department/company, only the role set.
+    if (roleIds.length === 0) {
+      throw new BadRequestException(
+        'An account must have at least one role',
+      );
+    }
+
+    const rolesToAssign = await this.fetchRolesOrThrow(
+      roleIds,
+      this.dataSource.manager,
+    );
+    this.assertRolesMatchAccountType(
+      rolesToAssign,
+      user.departmentId,
     );
 
-    if (account?.is_active) {
-      const grantsSettingsUpdate =
-        await this.roleIdsGrantSettingsUpdate(
-          roleIds,
-        );
-
-      if (!grantsSettingsUpdate) {
-        const remaining =
-          await this.countOtherActiveUsersWithSettingsUpdate(
-            userId,
-          );
-
-        if (remaining === 0) {
-          const profile =
-            await this.dataSource.query(
-              `
-              SELECT first_name, last_name, email
-              FROM core.user_profiles
-              WHERE user_id = $1
-              `,
-              [userId],
-            );
-
-          const displayName = profile.length
-            ? [
-                profile[0].first_name,
-                profile[0].last_name,
-              ]
-                .filter(Boolean)
-                .join(' ') ||
-              profile[0].email ||
-              userId
-            : userId;
-
-          throw new ConflictException(
-            `Removing every settings.update-granting role from ${displayName} would leave zero active users able to manage roles and permissions`,
-          );
-        }
-      }
-    }
+    await this.assertSurvivesSettingsUpdateGuard(userId, roleIds);
 
     const queryRunner =
       this.dataSource.createQueryRunner();
@@ -927,6 +1102,268 @@ export class UserAccessService {
       throw err;
     } finally {
       await queryRunner.release();
+    }
+  }
+
+  // --------------------------------------------------
+  // ACCOUNT TYPE CONVERSION
+  // --------------------------------------------------
+  //
+  // [Company/department/role rules, claude_prompt.txt] Rule 6 (previous
+  // round): "Changing account type is an explicit action." Neither
+  // direction goes through core.transfer_user_department itself -- that
+  // function still requires the user to already have a department (it
+  // raises if not), and its own validation/role-replacement shape
+  // doesn't fit a system<->department transition either. Part 3 (this
+  // round): core.user_department_transfers now allows NULL on
+  // from/to_department_id/name (as long as one side is set), so the
+  // conversion CAN be recorded there -- mirrored by hand below, in the
+  // same transaction as the conversion, rather than calling the SQL
+  // function (which this case doesn't fit).
+
+  // Snapshot shape matches core.transfer_user_department's own
+  // `jsonb_build_object('id', r.id, 'name', r.name, 'description',
+  // r.description)`, sorted by name, exactly.
+  private roleSnapshot(
+    roles: { id: string; name: string; description: string | null }[],
+  ): { id: string; name: string; description: string | null }[] {
+    return [...roles]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((r) => ({ id: r.id, name: r.name, description: r.description }));
+  }
+
+  // Mirrors core.transfer_user_department's own INSERT into
+  // core.user_department_transfers field for field (same column order,
+  // same NULLIF(BTRIM(note), '') normalization).
+  private async recordAccountTypeConversion(
+    manager: EntityManager,
+    params: {
+      userId: string;
+      fromDepartmentId: string | null;
+      fromDepartmentName: string | null;
+      toDepartmentId: string | null;
+      toDepartmentName: string | null;
+      oldRoles: { id: string; name: string; description: string | null }[];
+      newRoles: { id: string; name: string; description: string | null }[];
+      transferredBy: string;
+      note?: string | null;
+    },
+  ): Promise<void> {
+    await manager.query(
+      `
+      INSERT INTO core.user_department_transfers (
+        user_id,
+        from_department_id,
+        to_department_id,
+        from_department_name,
+        to_department_name,
+        old_roles,
+        new_roles,
+        transferred_by,
+        note
+      )
+      VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7::jsonb, $8, $9)
+      `,
+      [
+        params.userId,
+        params.fromDepartmentId,
+        params.toDepartmentId,
+        params.fromDepartmentName,
+        params.toDepartmentName,
+        JSON.stringify(this.roleSnapshot(params.oldRoles)),
+        JSON.stringify(this.roleSnapshot(params.newRoles)),
+        params.transferredBy,
+        params.note?.trim() || null,
+      ],
+    );
+  }
+
+  async convertToSystemAccount(
+    userId: string,
+    roleIds: string[],
+    assignedBy: string,
+    note?: string | null,
+  ): Promise<void> {
+    if (roleIds.length === 0) {
+      throw new BadRequestException(
+        'An account must have at least one role',
+      );
+    }
+
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const [user]: { department_id: string | null }[] =
+          await manager.query(
+            `SELECT department_id FROM core.users WHERE id = $1 FOR UPDATE`,
+            [userId],
+          );
+
+        if (!user) {
+          throw new NotFoundException(`User ${userId} not found`);
+        }
+
+        if (user.department_id === null) {
+          throw new BadRequestException(
+            'This account is already a system account',
+          );
+        }
+
+        const newRoles = await this.fetchRolesOrThrow(roleIds, manager);
+        this.assertRolesMatchAccountType(newRoles, null);
+
+        // [Company/department/role rules, claude_prompt.txt] Part 2:
+        // "apply the same ... survival guard that replaceUserRoles
+        // already applies." Checked against the role set this account
+        // is about to end up with, same as every other call site.
+        await this.assertSurvivesSettingsUpdateGuard(userId, roleIds);
+
+        const [oldDepartment]: { name: string }[] = await manager.query(
+          `SELECT name FROM core.departments WHERE id = $1`,
+          [user.department_id],
+        );
+
+        const oldRoles: { id: string; name: string; description: string | null }[] =
+          await manager.query(
+            `
+            SELECT r.id, r.name, r.description
+            FROM core.user_roles ur
+            JOIN core.roles r ON r.id = ur.role_id
+            WHERE ur.user_id = $1
+            `,
+            [userId],
+          );
+
+        // Removes all department roles (rule 6, previous round).
+        await manager.query(
+          `DELETE FROM core.user_roles WHERE user_id = $1`,
+          [userId],
+        );
+
+        await manager.query(
+          `UPDATE core.users SET department_id = NULL WHERE id = $1`,
+          [userId],
+        );
+
+        const values = roleIds
+          .map((_, index) => `($1, $${index + 2}, $${roleIds.length + 2})`)
+          .join(', ');
+
+        await manager.query(
+          `INSERT INTO core.user_roles (user_id, role_id, assigned_by) VALUES ${values}`,
+          [userId, ...roleIds, assignedBy],
+        );
+
+        await this.recordAccountTypeConversion(manager, {
+          userId,
+          fromDepartmentId: user.department_id,
+          fromDepartmentName: oldDepartment?.name ?? null,
+          toDepartmentId: null,
+          toDepartmentName: null,
+          oldRoles,
+          newRoles,
+          transferredBy: assignedBy,
+          note,
+        });
+      });
+    } catch (err) {
+      rethrowDbError(err);
+    }
+  }
+
+  async convertToDepartmentMember(
+    userId: string,
+    departmentId: string,
+    roleIds: string[],
+    assignedBy: string,
+    note?: string | null,
+  ): Promise<void> {
+    if (roleIds.length === 0) {
+      throw new BadRequestException(
+        'An account must have at least one role',
+      );
+    }
+
+    try {
+      await this.dataSource.transaction(async (manager) => {
+        const [user]: { department_id: string | null; company_id: string }[] =
+          await manager.query(
+            `SELECT department_id, company_id FROM core.users WHERE id = $1 FOR UPDATE`,
+            [userId],
+          );
+
+        if (!user) {
+          throw new NotFoundException(`User ${userId} not found`);
+        }
+
+        if (user.department_id !== null) {
+          throw new BadRequestException(
+            'This account is already a department member',
+          );
+        }
+
+        const department = await this.resolveDepartmentById(
+          departmentId,
+          manager,
+        );
+
+        if (department.companyId !== user.company_id) {
+          throw new BadRequestException(
+            'The selected department belongs to a different company',
+          );
+        }
+
+        const newRoles = await this.fetchRolesOrThrow(roleIds, manager);
+        this.assertRolesMatchAccountType(newRoles, department.id);
+
+        // [Company/department/role rules, claude_prompt.txt] Part 2 --
+        // same guard, same reasoning as convertToSystemAccount above.
+        await this.assertSurvivesSettingsUpdateGuard(userId, roleIds);
+
+        const oldRoles: { id: string; name: string; description: string | null }[] =
+          await manager.query(
+            `
+            SELECT r.id, r.name, r.description
+            FROM core.user_roles ur
+            JOIN core.roles r ON r.id = ur.role_id
+            WHERE ur.user_id = $1
+            `,
+            [userId],
+          );
+
+        // Removes all system roles (rule 6, previous round).
+        await manager.query(
+          `DELETE FROM core.user_roles WHERE user_id = $1`,
+          [userId],
+        );
+
+        await manager.query(
+          `UPDATE core.users SET department_id = $2 WHERE id = $1`,
+          [userId, department.id],
+        );
+
+        const values = roleIds
+          .map((_, index) => `($1, $${index + 2}, $${roleIds.length + 2})`)
+          .join(', ');
+
+        await manager.query(
+          `INSERT INTO core.user_roles (user_id, role_id, assigned_by) VALUES ${values}`,
+          [userId, ...roleIds, assignedBy],
+        );
+
+        await this.recordAccountTypeConversion(manager, {
+          userId,
+          fromDepartmentId: null,
+          fromDepartmentName: null,
+          toDepartmentId: department.id,
+          toDepartmentName: department.name,
+          oldRoles,
+          newRoles,
+          transferredBy: assignedBy,
+          note,
+        });
+      });
+    } catch (err) {
+      rethrowDbError(err);
     }
   }
 

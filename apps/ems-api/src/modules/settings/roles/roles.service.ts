@@ -40,8 +40,30 @@ export class RoleService {
     return this.roleRepository.find({ order: { createdAt: 'DESC' } });
   }
 
-  async findAllWithUserCounts(): Promise<(Role & { userCount: number })[]> {
-    const rows: (Role & { userCount: string })[] = await this.dataSource.query(`
+  // [Company/department/role rules, claude_prompt.txt] "The roles list
+  // endpoint can be filtered by departmentId and can return system roles
+  // only" -- the existing endpoint had no filtering at all. `systemOnly`
+  // and `departmentId` are mutually exclusive filter modes, matched to
+  // the two account types; passing neither returns every role, unchanged
+  // from before.
+  async findAllWithUserCounts(
+    departmentId?: string,
+    systemOnly?: boolean,
+  ): Promise<(Role & { userCount: number })[]> {
+    const conditions: string[] = [];
+    const params: unknown[] = [];
+
+    if (systemOnly) {
+      conditions.push('r.is_system_role = true');
+    } else if (departmentId) {
+      params.push(departmentId);
+      conditions.push(`r.department_id = $${params.length}`);
+    }
+
+    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+    const rows: (Role & { userCount: string })[] = await this.dataSource.query(
+      `
       SELECT
         r.id,
         r.name,
@@ -55,9 +77,12 @@ export class RoleService {
       FROM core.roles r
       LEFT JOIN core.user_roles ur ON ur.role_id = r.id
       LEFT JOIN core.users u ON u.id = ur.user_id
+      ${where}
       GROUP BY r.id
       ORDER BY r.created_at DESC
-    `);
+      `,
+      params,
+    );
 
     return rows.map((r) => ({
       ...r,
@@ -155,12 +180,35 @@ export class RoleService {
     }
   }
 
+  // [Company/department/role rules, claude_prompt.txt] Shared by
+  // `update()` and `remove()` -- "a role's type and department cannot be
+  // changed while it has holders."
+  private async countHolders(id: string): Promise<number> {
+    const [{ count }]: { count: number }[] = await this.dataSource.query(
+      `SELECT COUNT(*)::int AS count FROM core.user_roles WHERE role_id = $1`,
+      [id],
+    );
+    return count;
+  }
+
   async update(id: string, dto: { name?: string; description?: string; departmentId?: string }): Promise<Role> {
     const role = await this.getOrThrow(id);
     if (role.isSystemRole) {
       throw new ForbiddenException(`"${role.name}" is a system role and cannot be renamed or edited`);
     }
-    if (dto.departmentId !== undefined) {
+    // [Company/department/role rules, claude_prompt.txt] Part 1.2: "type
+    // and department are read-only whenever the role has holders... do
+    // not let the user attempt a change the database would reject" --
+    // this is the database's own trigger fact, surfaced here as a clean
+    // 400 instead of a raw trigger exception. A no-op "change" (same
+    // department resubmitted) is not blocked.
+    if (dto.departmentId !== undefined && dto.departmentId !== role.departmentId) {
+      const holderCount = await this.countHolders(id);
+      if (holderCount > 0) {
+        throw new BadRequestException(
+          `Cannot change department: "${role.name}" currently has ${holderCount} holder(s)`,
+        );
+      }
       await this.assertDepartmentExistsAndActive(dto.departmentId);
     }
     try {
@@ -176,10 +224,7 @@ export class RoleService {
     if (role.isSystemRole) {
       throw new ForbiddenException(`"${role.name}" is a system role and cannot be deleted`);
     }
-    const [{ count }]: { count: number }[] = await this.dataSource.query(
-      `SELECT COUNT(*)::int AS count FROM core.user_roles WHERE role_id = $1`,
-      [id],
-    );
+    const count = await this.countHolders(id);
     if (count > 0) {
       throw new ConflictException(
         `"${role.name}" is currently assigned to ${count} user(s) -- reassign them to a different role before deleting it`,

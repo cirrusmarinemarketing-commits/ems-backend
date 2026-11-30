@@ -1,6 +1,7 @@
 
 import {
   Injectable,
+  BadRequestException,
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
@@ -239,6 +240,15 @@ export class DepartmentsService {
     dto: TransferUserDepartmentDto,
     assignedBy: string,
   ): Promise<{ message: string }> {
+    // [Company/department/role rules, claude_prompt.txt] Rule 3: "reject
+    // a transfer with an empty role list." core.transfer_user_department
+    // itself does not enforce a minimum, per the task's own stated fact.
+    if (!dto.newRoleIds || dto.newRoleIds.length === 0) {
+      throw new BadRequestException(
+        'A transfer must assign at least one role',
+      );
+    }
+
     await this.dataSource.query(
       `
       SELECT core.transfer_user_department(

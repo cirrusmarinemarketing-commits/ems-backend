@@ -1,5 +1,6 @@
 import { IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsOptional, IsString, Min, MinLength } from 'class-validator';
 import { AccessScope, EmploymentType } from '../../../common/enums/user.enums';
+import { IsUuidLike } from '../../../common/is-uuid-like';
 
 // [Adapt ems-backend to the new core.users schema, claude_prompt.txt]
 // `username` can be changed here too (409 on duplicate, same mechanism as
@@ -37,6 +38,15 @@ export class UpdateUserDto {
   @IsOptional()
   @IsString()
   department?: string;
+
+  // [Company/department/role rules, claude_prompt.txt] Rule 5: "a system
+  // account changes company directly ... (new endpoint or existing
+  // update path)." Reuses this existing PATCH path. UserAccessService
+  // rejects this when the account currently has a department -- that
+  // case must go through the transfer flow instead.
+  @IsOptional()
+  @IsUuidLike()
+  companyId?: string;
 
   @IsOptional()
   @IsString()
