@@ -31,7 +31,7 @@ import { WorkAssignmentService } from '../work-assignments/work-assignments.serv
 // data is possible).
 
 export interface FindWorkSessionsQuery {
-  teamMemberId?: string;
+  userId?: string;
   status?: string;
   projectId?: string;
   workOrderId?: string;
@@ -97,7 +97,7 @@ export class WorkSessionService {
 
   async findAll(query: FindWorkSessionsQuery = {}): Promise<WorkSession[]> {
     const where: FindOptionsWhere<WorkSession> = {};
-    if (query.teamMemberId) where.teamMemberId = query.teamMemberId;
+    if (query.userId) where.userId = query.userId;
     if (query.status) where.status = query.status;
     if (query.projectId) where.projectId = query.projectId;
     if (query.workOrderId) where.workOrderId = query.workOrderId;
@@ -114,11 +114,11 @@ export class WorkSessionService {
   }
 
   // idx_work_sessions_one_open_per_employee is the actual authority (a
-  // partial unique index on team_member_id WHERE check_out_at IS NULL); this
+  // partial unique index on user_id WHERE check_out_at IS NULL); this
   // is just a friendlier pre-check for the common case of an employee
   // forgetting they're already checked in somewhere.
-  async findActive(teamMemberId: string): Promise<WorkSession | null> {
-    const record = await this.repository.findOne({ where: { teamMemberId, checkOutAt: IsNull() } });
+  async findActive(userId: string): Promise<WorkSession | null> {
+    const record = await this.repository.findOne({ where: { userId, checkOutAt: IsNull() } });
     if (!record) return null;
     return this.attachCurrentSegmentType(record);
   }
@@ -134,10 +134,10 @@ export class WorkSessionService {
   // NOT EXISTS against operations.technician_reports.work_session_id is
   // the exact clean check the task called for -- that column's own unique
   // index already guarantees at most one report per session.
-  findPendingReports(teamMemberId: string): Promise<WorkSession[]> {
+  findPendingReports(userId: string): Promise<WorkSession[]> {
     return this.repository
       .createQueryBuilder('ws')
-      .where('ws.user_id = :teamMemberId', { teamMemberId })
+      .where('ws.user_id = :userId', { userId })
       .andWhere('ws.status = :status', { status: 'completed' })
       .andWhere('ws.check_out_at IS NOT NULL')
       .andWhere('ws.work_order_id IS NOT NULL')
@@ -178,7 +178,12 @@ export class WorkSessionService {
   // call. Reopening (status back to e.g. in_progress) needs no special
   // handling here -- this always reads the Work Order's CURRENT status,
   // so a reopened one is checkable again immediately.
-  async checkIn(dto: CheckInDto): Promise<WorkSession> {
+  // [Work Sessions Identity Refactoring, claude_prompt.txt] `userId` and
+  // `createdBy` are now resolved by the controller from the authenticated
+  // JWT user (or, for an elevated override caller, from dto.userId) --
+  // never trusted from dto.teamMemberId/dto.createdBy, which no longer
+  // exist on CheckInDto.
+  async checkIn(dto: CheckInDto, userId: string, createdBy: string): Promise<WorkSession> {
     assertExactlyOneWorkTarget(dto);
     if (dto.workOrderId) {
       const workOrder = await this.workOrderService.findOne(dto.workOrderId);
@@ -204,21 +209,21 @@ export class WorkSessionService {
     // is hr.device_scans instead: a counted morning_in scan for today
     // (Bangkok time), from either the fingerprint device or the mobile app
     // -- Layer-1 rules themselves are unchanged, this only reads them.
-    const hasMorningInScan = await this.deviceScansService.hasCountedScanToday(dto.teamMemberId, 'morning_in');
+    const hasMorningInScan = await this.deviceScansService.hasCountedScanToday(userId, 'morning_in');
     if (!hasMorningInScan) {
       throw new ConflictException(
-        `team member ${dto.teamMemberId} needs a counted morning_in attendance scan for today before checking in to a job -- scan in at the fingerprint device or submit today's attendance in the app first`,
+        `user ${userId} needs a counted morning_in attendance scan for today before checking in to a job -- scan in at the fingerprint device or submit today's attendance in the app first`,
       );
     }
-    const existingOpen = await this.findActive(dto.teamMemberId);
+    const existingOpen = await this.findActive(userId);
     if (existingOpen) {
       throw new ConflictException(
-        `team member ${dto.teamMemberId} already has an open work session (${existingOpen.id}); check out first`,
+        `user ${userId} already has an open work session (${existingOpen.id}); check out first`,
       );
     }
     const now = new Date();
     const entity = this.repository.create({
-      teamMemberId: dto.teamMemberId,
+      userId,
       projectId: dto.projectId ?? null,
       workOrderId: dto.workOrderId ?? null,
       scheduledJobId: dto.scheduledJobId ?? null,
@@ -234,7 +239,7 @@ export class WorkSessionService {
       checkInLongitude: dto.longitude?.toString() ?? null,
       checkInAccuracy: dto.accuracy?.toString() ?? null,
       notes: dto.notes ?? null,
-      createdBy: dto.createdBy,
+      createdBy,
     });
     try {
       const saved = await this.dataSource.transaction(async (manager) => {
@@ -243,16 +248,16 @@ export class WorkSessionService {
         // the work session and its first 'work' segment (started_at =
         // check-in time)" -- same transaction as the session insert above,
         // so a failure here cannot leave a session without its first
-        // segment. userId mirrors the session's own teamMemberId (§7:
+        // segment. userId mirrors the session's own userId (§7:
         // "Segment rows must carry user_id equal to the session's user_id").
         const segmentRepo = manager.withRepository(this.segmentRepository);
         await segmentRepo.save(
           segmentRepo.create({
             workSessionId: saved.id,
-            userId: saved.teamMemberId,
+            userId: saved.userId,
             segmentType: 'work',
             startedAt: now,
-            createdBy: dto.createdBy,
+            createdBy,
           }),
         );
         // [Auto-create assignment on ad-hoc check-in] Only Work Order
@@ -266,7 +271,7 @@ export class WorkSessionService {
         // this Work Order gets no duplicate row and no other side effect --
         // this call is then just a no-op.
         if (dto.workOrderId) {
-          await this.workAssignmentService.ensureWorkOrderAssignment(dto.teamMemberId, dto.workOrderId, manager);
+          await this.workAssignmentService.ensureWorkOrderAssignment(userId, dto.workOrderId, manager);
         }
         return saved;
       });
@@ -415,7 +420,7 @@ export class WorkSessionService {
         await segmentRepo.save(
           segmentRepo.create({
             workSessionId: id,
-            userId: current.teamMemberId,
+            userId: current.userId,
             segmentType: 'break',
             startedAt: now,
             createdBy,
@@ -451,7 +456,7 @@ export class WorkSessionService {
         await segmentRepo.save(
           segmentRepo.create({
             workSessionId: id,
-            userId: current.teamMemberId,
+            userId: current.userId,
             segmentType: 'work',
             startedAt: now,
             createdBy,

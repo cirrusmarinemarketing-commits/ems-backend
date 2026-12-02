@@ -51,10 +51,10 @@ export class WorkOrderController {
     return assignments.filter((a) => a.workOrderId).map((a) => a.workOrderId as string);
   }
 
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('work_orders.read')
+  @UseGuards(JwtAuthGuard)
   @Get()
   async findAll(@CurrentUser() user: User) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'work_orders.read');
     if (await this.canSeeAllWorkOrders(user.id)) return this.service.findAll();
     const ids = await this.assignedWorkOrderIds(user.id);
     // No assigned Work Orders -- nothing is "theirs", so they see nothing,
@@ -62,10 +62,10 @@ export class WorkOrderController {
     return this.service.findByIds(ids);
   }
 
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('work_orders.read')
+  @UseGuards(JwtAuthGuard)
   @Get(UUID_PARAM)
   async findOne(@Param('id') id: string, @CurrentUser() user: User) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'work_orders.read');
     const record = await this.service.findOne(id);
     if (!record) throw new NotFoundException(`WorkOrder ${id} not found`);
     if (await this.canSeeAllWorkOrders(user.id)) return record;

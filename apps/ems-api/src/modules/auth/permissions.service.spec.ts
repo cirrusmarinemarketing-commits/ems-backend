@@ -16,19 +16,27 @@ function makeService(opts: {
   codes?: string[];
   domain?: 'field' | 'office' | 'shared' | null;
   scope?: 'field_only' | 'office_only' | 'hybrid' | null;
+  technician?: boolean;
+  technicianOrAdmin?: boolean;
 }) {
   const dataSource = {
     query: async (sql: string) => {
       if (sql.includes('core.role_permissions')) {
         return (opts.codes ?? []).map((code) => ({ code }));
       }
-      if (sql.includes('FROM core.permissions')) {
-        return [{ domain: opts.domain ?? null }];
-      }
       // claude_prompt.txt ("update the backend code so it matches this
       // schema"): access_scope moved to core.user_accounts.
       if (sql.includes('FROM core.user_accounts')) {
         return [{ access_scope: opts.scope ?? null }];
+      }
+      if (sql.includes('FROM core.user_roles ur') && sql.includes("r.name = 'Technician'")) {
+        return [{ exists: opts.technician ?? false }];
+      }
+      if (sql.includes('FROM core.user_roles ur') && sql.includes("r.name IN ('Technician', 'Admin')")) {
+        return [{ exists: opts.technicianOrAdmin ?? false }];
+      }
+      if (sql.includes('FROM core.permissions')) {
+        return [{ domain: opts.domain ?? null }];
       }
       return [];
     },
@@ -106,4 +114,35 @@ test('sales.update without sales.approve -- cannot satisfy a check that requires
   const service = makeService({ codes: ['sales.update'], domain: 'office', scope: 'hybrid' });
   await assert.doesNotReject(() => service.assertPermission('u1', 'sales.update'));
   await assert.rejects(() => service.assertPermission('u1', 'sales.approve'), ForbiddenException);
+});
+
+test('technician may use a missing permission only on a self-scoped endpoint', async () => {
+  const service = makeService({ technician: true, codes: [], domain: 'shared' });
+  await assert.doesNotReject(() => service.assertPermissionOrTechnician('u1', 'attendance.read'));
+});
+
+test('non-technician without the required permission remains forbidden', async () => {
+  const service = makeService({ technician: false, codes: [] });
+  await assert.rejects(
+    () => service.assertPermissionOrTechnician('u1', 'attendance.read'),
+    (err: unknown) => err instanceof ForbiddenException && /Missing permission: attendance\.read/.test(err.message),
+  );
+});
+
+test('shared Technician self-service permission remains available across access scopes', async () => {
+  const service = makeService({ technician: true, codes: [], domain: 'shared', scope: 'office_only' });
+  await assert.doesNotReject(() => service.assertPermissionOrTechnician('u1', 'attendance.read'));
+});
+
+test('Admin is accepted for the technician app Work Order check-in path', async () => {
+  const service = makeService({ technicianOrAdmin: true });
+  await assert.doesNotReject(() => service.assertIsTechnicianOrAdmin('u1', 'check in to a Work Order'));
+});
+
+test('other roles remain barred from technician Work Order check-in', async () => {
+  const service = makeService({ technicianOrAdmin: false });
+  await assert.rejects(
+    () => service.assertIsTechnicianOrAdmin('u1', 'check in to a Work Order'),
+    (err: unknown) => err instanceof ForbiddenException && /Only Technician or Admin accounts/.test(err.message),
+  );
 });

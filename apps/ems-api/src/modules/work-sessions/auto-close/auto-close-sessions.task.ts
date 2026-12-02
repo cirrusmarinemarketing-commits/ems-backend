@@ -95,9 +95,9 @@ export class AutoCloseSessionsTask {
 
     for (const session of stale) {
       const staleDateKey = toBangkokDateKey(session.checkInAt);
-      const schedule = await this.workingScheduleService.findAsOf(session.teamMemberId, staleDateKey);
+      const schedule = await this.workingScheduleService.findAsOf(session.userId, staleDateKey);
       if (!schedule?.endTime) {
-        const reason = `no working schedule with a configured end time for team member ${session.teamMemberId} as of ${staleDateKey}`;
+        const reason = `no working schedule with a configured end time for user ${session.userId} as of ${staleDateKey}`;
         this.logger.warn(`Skipping WorkSession ${session.id}: ${reason}`);
         skipped.push({ sessionId: session.id, reason });
         continue;
@@ -141,13 +141,13 @@ export class AutoCloseSessionsTask {
       // skipped, same as every other per-session failure in this loop.
       try {
         const attendanceClosedResult = await this.clockAttendanceService.closeStaleAttendanceForDateIfOpen(
-          session.teamMemberId,
+          session.userId,
           staleDateKey,
           SYSTEM_ACTOR_ID,
         );
         if (attendanceClosedResult) {
           attendanceClosed += 1;
-          this.logger.log(`Also auto-closed team member ${session.teamMemberId}'s Employee Attendance clock-in from ${staleDateKey}.`);
+          this.logger.log(`Also auto-closed user ${session.userId}'s Employee Attendance clock-in from ${staleDateKey}.`);
         }
       } catch (err) {
         const reason = `Work Session closed, but coupling to a stale Employee Attendance clock-in failed: ${(err as Error).message}`;

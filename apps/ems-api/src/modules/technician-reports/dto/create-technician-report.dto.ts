@@ -40,20 +40,12 @@ export enum WorkType {
 //     the same schedule-vs-actual-end rule ClockAttendanceService already
 //     uses for Employee Attendance, not a second invented rule).
 //
-// [v17] workOrderId used to be REQUIRED -- "the required sequence is
-// Assigned Work Order -> completed Job Work Session -> Create Technician
-// Report," and there is no check-out workflow to validate without a Work
-// Order to anchor it to. [Office-employee report flow] Widened back to
-// optional: that sequence is still exactly how the WORK-ORDER path works,
-// unchanged -- but it's no longer the only path this DTO accepts (see the
-// class-level comment below). scheduledJobId is still gone entirely (the
-// Scheduled Job decision from v16 still applies -- no Scheduled Job
-// branch in this workflow, technician OR office). workSessionId stays
-// optional and Work-Order-path-only: give it explicitly (the
-// checkout-nudge preset) or omit it and let the service resolve "the
-// latest completed session for this technician+Work Order" itself -- see
-// TechnicianReportService.resolveSessionForReport(). Never set on an
-// office-path report (there is no session to link).
+// workOrderId/scheduledJobId are optional individually because office
+// reports use neither; exactly one selects the field-job path. Both field
+// target types use the same ownership/checkout/job-status validation, and
+// workSessionId must link to the selected target. If no session is given,
+// the service resolves the latest eligible session for that technician
+// and target. Office reports cannot supply a workSessionId.
 //
 // [Technician report simplification] findings/recommendations/
 // customerSignature/notes are gone from this DTO entirely -- confirmed no
@@ -94,9 +86,9 @@ export enum WorkType {
 // Correcting a report's rate afterwards remains an Admin/HR-only path via
 // UpdateTechnicianReportDto (gated by technician_reports.update), which is
 // the "we will make it configurable later" hook for now.
-// [Office reports as Daily Task Reports] `workOrderId` present means the
-// field/Work-Order path (unchanged); absent means the office/Daily-Task-
-// Report path -- that's now the ONLY discriminator create() needs.
+// [Office reports as Daily Task Reports] No field job target means the
+// office/Daily-Task-Report path. Exactly one of workOrderId or
+// scheduledJobId selects the corresponding field path.
 // `projectId` USED TO live on this DTO (the office path's REQUIRED
 // target, `v94`-`v100`) -- removed entirely here, not just made optional:
 // an office report no longer targets a Project at all (it's a
@@ -131,6 +123,12 @@ export class CreateTechnicianReportDto {
   @IsUuidLike()
   workOrderId?: string;
 
+  // Scheduled Jobs use the completed Work Session report flow while
+  // retaining their distinct target relationship.
+  @IsOptional()
+  @IsUuidLike()
+  scheduledJobId?: string;
+
   @IsOptional()
   @IsUuidLike()
   workSessionId?: string;
@@ -138,9 +136,8 @@ export class CreateTechnicianReportDto {
   // [Office-employee report flow] Office-path only -- "start/end time
   // should auto-fill from that day's clock_attendance check-in/check-out,
   // editable." The Work-Order/technician path NEVER accepts these (v17:
-  // "a technician never gets to type these directly anymore," still
   // enforced -- TechnicianReportService.create() rejects either field
-  // outright whenever workOrderId is given, not just ignores them).
+  // outright for field-job reports, not just ignores them.
   @IsOptional()
   @IsString()
   startTime?: string;
@@ -160,8 +157,7 @@ export class CreateTechnicianReportDto {
   @IsString()
   workDescription: string;
 
-  // [Office reports as Daily Task Reports] Required on the Work-Order path
-  // (unchanged) but now optional here at the DTO level -- an office report
+  // Required on a field-job path but optional here at the DTO level -- an office report
   // has no Work Type at all, and TechnicianReportService.createOfficeReport()
   // never reads this field even if a client sends one (silently ignored,
   // not rejected -- the frontend simply stops sending it for this path).

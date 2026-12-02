@@ -33,6 +33,7 @@ function makeController(opts: { elevated: boolean; records?: unknown[] }) {
   const permissionsService = {
     getPermissionCodesForUser: async () =>
       new Set(opts.elevated ? ['attendance.read', 'attendance.update'] : ['attendance.read']),
+    assertPermissionOrTechnician: async () => {},
   } as unknown as PermissionsService;
 
   return { controller: new AttendanceRecordController(service, permissionsService), calls };

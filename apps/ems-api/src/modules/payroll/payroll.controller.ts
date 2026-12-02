@@ -2,17 +2,31 @@ import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patc
 import { PayrollRecordService } from './payroll.service';
 import { CreatePayrollRecordDto } from './dto/create-payroll-record.dto';
 import { UpdatePayrollRecordDto } from './dto/update-payroll-record.dto';
+import { UpdateEmployeeRateDto } from './dto/update-employee-rate.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '../auth/guards/permission.guard';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { User } from '../user-access/entities/user.entity';
+import { CompensationService } from '../compensation/compensation.service';
+import { CompensationType, PaymentFrequency } from '../compensation/dto/create-compensation.dto';
+import { TeamMemberService } from '../team-members/team-members.service';
+import { toBangkokDateKey } from '../../common/bangkok-time.util';
 
 const UUID_PARAM = ':id';
 
 @Controller('payroll')
 export class PayrollRecordController {
-  constructor(private readonly service: PayrollRecordService) {}
+  constructor(
+    private readonly service: PayrollRecordService,
+    // [Employee Salary Data Migration, Backend API and Authorization,
+    // claude_prompt.txt] Used only by the two Flutter-compatibility routes
+    // below (`GET /employees`, `PATCH /employees/:employeeId/rate`) --
+    // reused rather than duplicated, per the task's own "reuse existing
+    // Backend routes and services wherever possible."
+    private readonly compensationService: CompensationService,
+    private readonly teamMemberService: TeamMemberService,
+  ) {}
 
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('payroll.read')
@@ -23,6 +37,82 @@ export class PayrollRecordController {
     @Query('status') status?: string,
   ) {
     return this.service.findAll({ employeeId, payrollPeriodId, status });
+  }
+
+  // [Employee Salary Data Migration, Backend API and Authorization,
+  // claude_prompt.txt] `GET /payroll/employees` -- the exact path
+  // PayrollService.getEmployeesPayroll() (cirrus-ems-app) already calls.
+  // Previously 400'd with "Invalid id format": this literal path was
+  // being swallowed by `GET /payroll/:id` below, which attempted to parse
+  // "employees" as a UUID. The fix is route ordering, not new routing
+  // logic -- NestJS/Express match a controller's routes in registration
+  // order, so this static route must be (and now is) registered BEFORE
+  // the dynamic `:id` route for "employees" to ever reach it. Gated on
+  // `compensation.read` (not `payroll.read`) since it exposes every
+  // employee's salary in bulk -- "Do not expose salary information
+  // through general employee-listing APIs to unauthorized users."
+  // Composes TeamMemberService.findAll() (the existing employee roster)
+  // with CompensationService.findCurrentForEmployees() (existing
+  // service, batched) rather than querying either table directly here.
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('compensation.read')
+  @Get('employees')
+  async findAllEmployeesPayroll() {
+    const members = await this.teamMemberService.findAll();
+    const compensationByEmployee = await this.compensationService.findCurrentForEmployees(
+      members.map((m) => m.id),
+    );
+    const employees = members.map((m) => {
+      const comp = compensationByEmployee.get(m.id);
+      const amount = comp ? Number(comp.baseSalary) : null;
+      const isHourly = comp?.compensationType === 'hourly';
+      return {
+        employeeId: m.id,
+        name: m.name,
+        employeeCode: m.employeeCode,
+        department: m.department,
+        employmentType: m.employmentType,
+        employmentStatus: m.isActive ? 'active' : 'inactive',
+        salary: isHourly ? null : amount,
+        hourlyRate: isHourly ? amount : null,
+        items: [],
+      };
+    });
+    return { employees };
+  }
+
+  // [Employee Salary Data Migration, Backend API and Authorization,
+  // claude_prompt.txt] `PATCH /payroll/employees/:employeeId/rate` -- the
+  // exact path PayrollService.updateEmployeeRate() (cirrus-ems-app)
+  // already calls (previously a clean 404, no such route existed at all).
+  // Per Phase 5's explicit requirement, this NEVER updates or deletes an
+  // existing hr.compensation row -- it always creates a brand-new
+  // effective-dated one via the existing CompensationService.create(),
+  // same append-only contract every other compensation write already
+  // follows. Gated on `compensation.create` (the same permission the
+  // "real" `POST /compensation` route already uses for this action).
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('compensation.create')
+  @Patch('employees/:employeeId/rate')
+  updateEmployeeRate(
+    @Param('employeeId') employeeId: string,
+    @Body() dto: UpdateEmployeeRateDto,
+    @CurrentUser() user: User,
+  ) {
+    const isHourly = dto.hourlyRate !== undefined && dto.hourlyRate !== null;
+    const amount = isHourly ? dto.hourlyRate : dto.salary;
+    if (amount === undefined || amount === null) {
+      throw new NotFoundException('Either hourlyRate or salary is required');
+    }
+    return this.compensationService.create({
+      employeeId,
+      compensationType: isHourly ? CompensationType.HOURLY : CompensationType.SALARY,
+      baseSalary: amount,
+      paymentFrequency: isHourly ? PaymentFrequency.HOURLY : PaymentFrequency.MONTHLY,
+      effectiveDate: toBangkokDateKey(new Date()),
+      notes: 'Set via Payroll Management (compatibility route)',
+      createdBy: user.id,
+    });
   }
 
   @UseGuards(JwtAuthGuard, PermissionGuard)

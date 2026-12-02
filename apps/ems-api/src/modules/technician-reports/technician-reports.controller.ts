@@ -92,10 +92,10 @@ export class TechnicianReportController {
     return codes.has('technician_reports.update');
   }
 
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('technician_reports.read')
+  @UseGuards(JwtAuthGuard)
   @Get()
   async findAll(@CurrentUser() user: User) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'technician_reports.read');
     if (await this.canSeeAllReports(user.id)) return this.service.findAll();
     const me = await this.teamMemberService.findByUserId(user.id);
     // No linked employee identity -- nothing is "their own", so they see
@@ -104,10 +104,10 @@ export class TechnicianReportController {
     return this.service.findAll(me.id);
   }
 
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('technician_reports.read')
+  @UseGuards(JwtAuthGuard)
   @Get(UUID_PARAM)
   async findOne(@Param('id') id: string, @CurrentUser() user: User) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'technician_reports.read');
     const record = await this.service.findOne(id);
     if (!record) throw new NotFoundException(`TechnicianReport ${id} not found`);
     if (await this.canSeeAllReports(user.id)) return record;
@@ -132,10 +132,10 @@ export class TechnicianReportController {
   // non-human account, e.g. ems-service -- see v97) is rejected with a
   // clear message rather than silently let through, same as before this
   // change: this endpoint should never be hit by a service account.
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('technician_reports.create')
+  @UseGuards(JwtAuthGuard)
   @Post()
   async create(@Body() dto: CreateTechnicianReportDto, @CurrentUser() user: User) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'technician_reports.create');
     const me = await this.teamMemberService.findByUserId(user.id);
     const canManage = await this.canSeeAllReports(user.id);
 
@@ -152,7 +152,7 @@ export class TechnicianReportController {
       technicianId = me.id;
     }
 
-    // [Backend is_technician enforcement] Work-Order-targeted authoring
+    // [Backend is_technician enforcement] Field-job authoring
     // specifically -- checked against the report's actual TARGET
     // (technicianId, resolved above), not the caller, so an elevated
     // Admin/Manager creating a Work-Order report on a real technician's
@@ -165,7 +165,7 @@ export class TechnicianReportController {
     // Work-Order-anchored one. Does not touch update() below at all --
     // Admin/HR's technician_reports.update path can still correct/manage
     // any report regardless of who filed it or their is_technician status.
-    if (dto.workOrderId) {
+    if (dto.workOrderId || dto.scheduledJobId) {
       const technician = await this.teamMemberService.findOne(technicianId);
       if (!technician) throw new NotFoundException(`team member ${technicianId} not found`);
       if (!technician.isTechnician) {

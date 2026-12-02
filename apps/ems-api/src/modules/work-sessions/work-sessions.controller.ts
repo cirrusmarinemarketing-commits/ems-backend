@@ -26,8 +26,10 @@ const UUID_PARAM = ':id';
 // same convention as everywhere else. Check-in/check-out/start/cancel are
 // deliberately NOT gated on a permission at all (JwtAuthGuard only) -- these
 // are self-service actions (a technician recording their OWN work), enforced
-// instead by verifying the session's teamMemberId matches the caller's own
-// linked hr.team_members row (or the caller holds the override).
+// instead by verifying the session's userId matches the caller's own
+// core.users.id (or the caller holds the override). [Work Sessions Identity
+// Refactoring, claude_prompt.txt] userId resolves directly to core.users.id
+// -- no separate TeamMember identity.
 @Controller('work-sessions')
 export class WorkSessionController {
   constructor(
@@ -46,20 +48,20 @@ export class WorkSessionController {
     return assignments.filter((a) => a.workOrderId).map((a) => a.workOrderId as string);
   }
 
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('work_orders.read')
+  @UseGuards(JwtAuthGuard)
   @Get()
   async findAll(
     @CurrentUser() user: User,
-    @Query('teamMemberId') teamMemberId?: string,
+    @Query('userId') userId?: string,
     @Query('status') status?: string,
     @Query('projectId') projectId?: string,
     @Query('workOrderId') workOrderId?: string,
     @Query('scheduledJobId') scheduledJobId?: string,
     @Query('taskId') taskId?: string,
   ) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'work_orders.read');
     if (await this.canSeeAllSessions(user.id)) {
-      return this.service.findAll({ teamMemberId, status, projectId, workOrderId, scheduledJobId, taskId });
+      return this.service.findAll({ userId, status, projectId, workOrderId, scheduledJobId, taskId });
     }
     // Shared Work Order data: every technician assigned to a Work Order
     // may see every session logged against it, not only their own --
@@ -70,18 +72,18 @@ export class WorkSessionController {
       if (!ids.includes(workOrderId)) {
         throw new ForbiddenException('You can only view Work Sessions for Work Orders assigned to you');
       }
-      return this.service.findAll({ teamMemberId, status, workOrderId, scheduledJobId, taskId });
+      return this.service.findAll({ userId, status, workOrderId, scheduledJobId, taskId });
     }
-    if (teamMemberId && teamMemberId === user.id) {
-      return this.service.findAll({ teamMemberId, status, projectId, scheduledJobId, taskId });
+    if (userId && userId === user.id) {
+      return this.service.findAll({ userId, status, projectId, scheduledJobId, taskId });
     }
-    // No usable scope (no workOrderId, and no teamMemberId matching the
+    // No usable scope (no workOrderId, and no userId matching the
     // caller themselves) -- default to the caller's own sessions only,
     // never every session company-wide.
-    return this.service.findAll({ teamMemberId: user.id, status });
+    return this.service.findAll({ userId: user.id, status });
   }
 
-  // GET /work-sessions/active?teamMemberId=... -- the "am I currently
+  // GET /work-sessions/active?userId=... -- the "am I currently
   // checked in, and where" query the frontend's Active Work Session widget
   // polls. Must be registered before the UUID :id route. Wrapped in an
   // object (not a bare nullable body) because Nest/Express sends a
@@ -90,46 +92,46 @@ export class WorkSessionController {
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('work_orders.read')
   @Get('active')
-  async findActive(@CurrentUser() user: User, @Query('teamMemberId') teamMemberId: string): Promise<{ activeSession: WorkSession | null }> {
-    if (!teamMemberId) throw new NotFoundException('teamMemberId query param is required');
-    if (!(await this.canSeeAllSessions(user.id)) && teamMemberId !== user.id) {
+  async findActive(@CurrentUser() user: User, @Query('userId') userId: string): Promise<{ activeSession: WorkSession | null }> {
+    if (!userId) throw new NotFoundException('userId query param is required');
+    if (!(await this.canSeeAllSessions(user.id)) && userId !== user.id) {
       throw new ForbiddenException('You can only check your own active Work Session');
     }
-    const activeSession = await this.service.findActive(teamMemberId);
+    const activeSession = await this.service.findActive(userId);
     return { activeSession };
   }
 
   // [Attendance/technician-report flow redesign, Part 3] GET /work-sessions/
-  // pending-reports?teamMemberId=... -- "for the CURRENT technician" by
-  // default (defaults to the caller's own linked team member, same as
+  // pending-reports?userId=... -- "for the CURRENT technician" by
+  // default (defaults to the caller's own id, same as
   // findActive above); an elevated caller (canSeeAllSessions) may pass a
-  // different teamMemberId to check on someone else's, same override
+  // different userId to check on someone else's, same override
   // pattern as every other route here. Registered ahead of the UUID :id
   // route, same reasoning as 'active' above.
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('work_orders.read')
+  @UseGuards(JwtAuthGuard)
   @Get('pending-reports')
-  async findPendingReports(@CurrentUser() user: User, @Query('teamMemberId') teamMemberId?: string) {
-    let targetTeamMemberId = teamMemberId;
+  async findPendingReports(@CurrentUser() user: User, @Query('userId') userId?: string) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'work_orders.read');
+    let targetUserId = userId;
     if (!(await this.canSeeAllSessions(user.id))) {
-      if (teamMemberId && teamMemberId !== user.id) {
+      if (userId && userId !== user.id) {
         throw new ForbiddenException('You can only view your own pending reports');
       }
-      targetTeamMemberId = user.id;
-    } else if (!targetTeamMemberId) {
-      targetTeamMemberId = user.id;
+      targetUserId = user.id;
+    } else if (!targetUserId) {
+      targetUserId = user.id;
     }
-    return this.service.findPendingReports(targetTeamMemberId);
+    return this.service.findPendingReports(targetUserId);
   }
 
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('work_orders.read')
+  @UseGuards(JwtAuthGuard)
   @Get(UUID_PARAM)
   async findOne(@Param('id') id: string, @CurrentUser() user: User) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'work_orders.read');
     const record = await this.service.findOne(id);
     if (!record) throw new NotFoundException(`WorkSession ${id} not found`);
     if (!(await this.canSeeAllSessions(user.id))) {
-      const isOwn = record.teamMemberId === user.id;
+      const isOwn = record.userId === user.id;
       const isAssignedWorkOrder = !!record.workOrderId && (await this.assignedWorkOrderIds(user.id)).includes(record.workOrderId);
       if (!isOwn && !isAssignedWorkOrder) {
         throw new ForbiddenException('You can only view your own Work Sessions or ones for a Work Order assigned to you');
@@ -139,18 +141,23 @@ export class WorkSessionController {
   }
 
   // Self-service: authentication only, no @RequirePermission -- a
-  // technician checks themselves in. dto.teamMemberId must resolve to the
-  // caller's own linked team member, unless the caller holds the
-  // work_orders.update override (an Admin/Manager correcting a record on
-  // someone's behalf).
+  // technician checks themselves in. The identity is the authenticated
+  // JWT user (user.id, core.users.id) by default; dto.userId is optional
+  // and used only by a caller holding the work_orders.update override (an
+  // Admin/Manager checking someone else in on their behalf). [Work
+  // Sessions Identity Refactoring, claude_prompt.txt] "Do not require the
+  // client to submit the identity of the person checking in."
   @UseGuards(JwtAuthGuard)
   @Post('check-in')
   async checkIn(@Body() dto: CheckInDto, @CurrentUser() user: User) {
-    if (!(await this.canSeeAllSessions(user.id)) && dto.teamMemberId !== user.id) {
+    if (dto.userId && dto.userId !== user.id && !(await this.canSeeAllSessions(user.id))) {
       throw new ForbiddenException('You can only check yourself in');
     }
-    // [Backend is_technician enforcement] Work Order check-in specifically
-    // -- the one target type v92's auto-assignment applies to, and the
+    const targetUserId = dto.userId ?? user.id;
+    // [Flutter Technician/Admin compatibility] Work Order check-in
+    // specifically accepts the same Technician/Admin role pair as the app;
+    // it does not broaden the existing role-based gate to other accounts.
+    // This is the one target type v92's auto-assignment applies to, and the
     // one case v93's audit named. Project/Scheduled Job/Task check-in stay
     // open to any authenticated Staff account: no earlier round ever
     // scoped those to technicians, and Part 3's office-employee reporting
@@ -159,16 +166,16 @@ export class WorkSessionController {
     // a real Project-check-in flow for office work, this is deliberately
     // narrow enough not to block it.
     if (dto.workOrderId) {
-      await this.permissionsService.assertIsTechnician(user.id, 'check in to a Work Order');
+      await this.permissionsService.assertIsTechnicianOrAdmin(user.id, 'check in to a Work Order');
     }
-    return this.service.checkIn(dto);
+    return this.service.checkIn(dto, targetUserId, user.id);
   }
 
   private async assertOwnSessionOrOverride(id: string, user: User): Promise<void> {
     const record = await this.service.findOne(id);
     if (!record) throw new NotFoundException(`WorkSession ${id} not found`);
     if (await this.canSeeAllSessions(user.id)) return;
-    if (record.teamMemberId !== user.id) {
+    if (record.userId !== user.id) {
       throw new ForbiddenException('You can only act on your own Work Session');
     }
   }

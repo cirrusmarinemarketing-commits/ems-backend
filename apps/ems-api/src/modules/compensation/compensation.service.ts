@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThanOrEqual, Repository } from 'typeorm';
+import { In, LessThanOrEqual, Repository } from 'typeorm';
 import { Compensation } from './entities/compensation.entity';
 import { CreateCompensationDto } from './dto/create-compensation.dto';
 import { rethrowDbError } from '../../common/db-error.util';
@@ -35,6 +35,27 @@ export class CompensationService {
       where: { employeeId, effectiveDate: LessThanOrEqual(asOfDate) },
       order: { effectiveDate: 'DESC' },
     });
+  }
+
+  // [Employee Salary Data Migration, Backend API and Authorization,
+  // claude_prompt.txt] Batched version of findAsOf() for the Payroll
+  // Management employee-listing route -- one query for every employee's
+  // current compensation (same "latest effective_date <= asOfDate" rule),
+  // picked per employee in memory, instead of N findAsOf() round trips.
+  async findCurrentForEmployees(
+    employeeIds: string[],
+    asOfDate: string = toBangkokDateKey(new Date()),
+  ): Promise<Map<string, Compensation>> {
+    const result = new Map<string, Compensation>();
+    if (employeeIds.length === 0) return result;
+    const rows = await this.repository.find({
+      where: { employeeId: In(employeeIds), effectiveDate: LessThanOrEqual(asOfDate) },
+      order: { effectiveDate: 'DESC' },
+    });
+    for (const row of rows) {
+      if (!result.has(row.employeeId)) result.set(row.employeeId, row);
+    }
+    return result;
   }
 
   async create(dto: CreateCompensationDto): Promise<Compensation> {

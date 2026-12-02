@@ -2,8 +2,18 @@ import { IsBoolean, IsNumber, IsOptional, IsString, Max, Min } from 'class-valid
 import { IsUuidLike } from '../../../common/is-uuid-like';
 
 export class CheckInDto {
+  // [Work Sessions Identity Refactoring, claude_prompt.txt] "Do not
+  // require the client to submit the identity of the person checking
+  // in." Self-service check-in (the normal case) derives the identity
+  // from the authenticated JWT user in the controller -- this field is
+  // optional and used only by a caller holding the work_orders.update
+  // override to check a DIFFERENT person in on their behalf, the same
+  // override this endpoint already supported under the old
+  // `teamMemberId` name. Resolves to core.users.id directly; no
+  // TeamMember lookup.
+  @IsOptional()
   @IsUuidLike()
-  teamMemberId: string;
+  userId?: string;
 
   @IsOptional()
   @IsUuidLike()
@@ -57,7 +67,4 @@ export class CheckInDto {
   @IsOptional()
   @IsString()
   notes?: string;
-
-  @IsUuidLike()
-  createdBy: string;
 }

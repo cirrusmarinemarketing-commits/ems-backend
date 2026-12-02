@@ -124,9 +124,8 @@ export class TechnicianReportService {
     return { hoursWorked, overtimeHours };
   }
 
-  // [v17 -- Multi-session Job Workflow] "1 Work Order can have MANY Work
-  // Sessions... each session can have its own report... use the latest
-  // relevant completed session, don't silently use an arbitrary one."
+  // Multi-session field-job workflow: each session can have its own report;
+  // resolve only a completed session for the selected target and technician.
   //
   // Given an explicit workSessionId (the checkout-nudge preset, or an
   // admin edit): that exact session is validated and must already be
@@ -140,15 +139,21 @@ export class TechnicianReportService {
   // matching "each session can have its own report," never silently
   // reusing one already claimed and never an arbitrary older one when a
   // newer reportable one exists.
-  private async resolveSessionForReport(technicianId: string, workOrderId: string, workSessionId?: string): Promise<WorkSession> {
+  private async resolveSessionForReport(
+    technicianId: string,
+    target: { workOrderId: string } | { scheduledJobId: string },
+    workSessionId?: string,
+  ): Promise<WorkSession> {
+    const [targetKey, targetId] = Object.entries(target)[0] as ['workOrderId' | 'scheduledJobId', string];
     if (workSessionId) {
       const session = await this.workSessionService.findOne(workSessionId);
       if (!session) throw new NotFoundException(`WorkSession ${workSessionId} not found`);
-      if (session.teamMemberId !== technicianId) {
+      if (session.userId !== technicianId) {
         throw new ForbiddenException(`WorkSession ${workSessionId} does not belong to this technician`);
       }
-      if (session.workOrderId !== workOrderId) {
-        throw new BadRequestException(`WorkSession ${workSessionId} is not linked to Work Order ${workOrderId}`);
+      if (session[targetKey] !== targetId) {
+        const targetName = targetKey === 'workOrderId' ? 'Work Order' : 'Scheduled Job';
+        throw new BadRequestException(`WorkSession ${workSessionId} is not linked to ${targetName} ${targetId}`);
       }
       if (!session.checkOutAt) {
         throw new ConflictException(MUST_CHECK_OUT_FIRST);
@@ -162,7 +167,7 @@ export class TechnicianReportService {
       return session;
     }
 
-    const sessions = await this.workSessionService.findAll({ teamMemberId: technicianId, workOrderId });
+    const sessions = await this.workSessionService.findAll({ userId: technicianId, ...target });
     // [v17] "If the technician is currently inside an OPEN Work Session:
     // reject report creation" -- checked BEFORE searching for an older,
     // already-reportable closed session. An open session on this Work
@@ -317,14 +322,20 @@ export class TechnicianReportService {
   // it) -- a field report always has one, so this preserves that guarantee
   // without re-imposing it on the office path.
   async create(technicianId: string, createdBy: string, dto: CreateTechnicianReportDto): Promise<TechnicianReport> {
-    if (!dto.workOrderId) {
+    if (dto.workOrderId && dto.scheduledJobId) {
+      throw new BadRequestException('A Technician Report can target only one Work Order or Scheduled Job');
+    }
+    if (!dto.workOrderId && !dto.scheduledJobId) {
+      if (dto.workSessionId) {
+        throw new BadRequestException('workSessionId requires its matching workOrderId or scheduledJobId');
+      }
       return this.createOfficeReport(technicianId, createdBy, dto);
     }
     if (dto.startTime || dto.endTime) {
-      throw new BadRequestException('startTime/endTime cannot be set directly for a Work Order report -- they are always derived from the linked Work Session');
+      throw new BadRequestException('startTime/endTime cannot be set directly for a field-job report -- they are always derived from the linked Work Session');
     }
     if (!dto.workType) {
-      throw new BadRequestException('workType is required for a Work Order report');
+      throw new BadRequestException('workType is required for a field-job report');
     }
 
     const technician = await this.teamMemberService.findOne(technicianId);
@@ -340,11 +351,16 @@ export class TechnicianReportService {
     // Restored verbatim from the pre-v45 dist source, same as above.
     if (technician.accessScope === 'office_only') {
       throw new ForbiddenException(
-        `${technician.name}'s access scope is office_only -- an office account creates a Technician Report from the office report flow (projectId), not a Work Order`,
+        dto.workOrderId
+          ? `${technician.name}'s access scope is office_only -- an office account creates a Technician Report from the office report flow (projectId), not a Work Order`
+          : `${technician.name}'s access scope is office_only -- an office account creates a Technician Report from the office report flow, not a Scheduled Job`,
       );
     }
 
-    const session = await this.resolveSessionForReport(technicianId, dto.workOrderId, dto.workSessionId);
+    const target = dto.workOrderId
+      ? { workOrderId: dto.workOrderId }
+      : { scheduledJobId: dto.scheduledJobId as string };
+    const session = await this.resolveSessionForReport(technicianId, target, dto.workSessionId);
     await this.assertNoExistingReportForSession(session.id);
 
     const startTime = session.startedAt ?? session.checkInAt;
@@ -361,6 +377,8 @@ export class TechnicianReportService {
       const entity = this.technicianReportRepository.create({
         ...dto,
         reportKind: 'field',
+        workOrderId: dto.workOrderId ?? null,
+        scheduledJobId: dto.scheduledJobId ?? null,
         id,
         reportNumber: id,
         technicianId,
@@ -408,12 +426,12 @@ export class TechnicianReportService {
     }
     await this.assertNoExistingReportForSession(session.id);
 
-    const technician = await this.teamMemberService.findOne(session.teamMemberId);
-    if (!technician) throw new NotFoundException(`team member ${session.teamMemberId} not found`);
+    const technician = await this.teamMemberService.findOne(session.userId);
+    if (!technician) throw new NotFoundException(`team member ${session.userId} not found`);
 
     const startTime = session.startedAt ?? session.checkInAt;
     const endTime = session.checkOutAt;
-    const { hoursWorked, overtimeHours } = await this.computeHoursAndOvertime(session.teamMemberId, startTime, endTime);
+    const { hoursWorked, overtimeHours } = await this.computeHoursAndOvertime(session.userId, startTime, endTime);
 
     const id = randomUUID();
     try {
@@ -421,7 +439,7 @@ export class TechnicianReportService {
         reportKind: 'field',
         id,
         reportNumber: id,
-        technicianId: session.teamMemberId,
+        technicianId: session.userId,
         workOrderId: session.workOrderId,
         workSessionId: session.id,
         date: new Date(),
@@ -468,8 +486,11 @@ export class TechnicianReportService {
       const technicianId = dto.technicianId ?? current.technicianId;
       if (!technicianId) throw new BadRequestException('Cannot link a Work Session without a known technicianId');
       const workOrderId = dto.workOrderId ?? current.workOrderId;
-      if (!workOrderId) throw new BadRequestException('Cannot link a Work Session without a Work Order');
-      await this.resolveSessionForReport(technicianId, workOrderId, dto.workSessionId);
+      const scheduledJobId = dto.scheduledJobId ?? current.scheduledJobId;
+      if (workOrderId && scheduledJobId) throw new BadRequestException('A Technician Report can target only one Work Order or Scheduled Job');
+      const target = workOrderId ? { workOrderId } : scheduledJobId ? { scheduledJobId } : null;
+      if (!target) throw new BadRequestException('Cannot link a Work Session without its Work Order or Scheduled Job');
+      await this.resolveSessionForReport(technicianId, target, dto.workSessionId);
       await this.assertNoExistingReportForSession(dto.workSessionId, id);
     }
 

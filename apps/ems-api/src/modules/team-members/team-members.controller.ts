@@ -3,6 +3,7 @@ import {
   Body,
   Controller,
   Delete,
+  ForbiddenException,
   Get,
   HttpStatus,
   NotFoundException,
@@ -23,25 +24,56 @@ import { PermissionGuard } from '../auth/guards/permission.guard';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { User } from '../user-access/entities/user.entity';
+import { PermissionsService } from '../auth/permissions.service';
 import { PROFILE_PHOTO_MAX_BYTES, PROFILE_PHOTO_MIME_PATTERN } from '../../common/profile-photo.util';
 
 const UUID_PARAM = ':id';
 
 @Controller('team-members')
 export class TeamMemberController {
-  constructor(private readonly service: TeamMemberService) {}
+  constructor(
+    private readonly service: TeamMemberService,
+    private readonly permissionsService: PermissionsService,
+  ) {}
+
+  private async isTechnicianSelfScoped(userId: string): Promise<boolean> {
+    const [isTechnician, permissionCodes] = await Promise.all([
+      this.permissionsService.isTechnician(userId),
+      this.permissionsService.getPermissionCodesForUser(userId),
+    ]);
+    if (!isTechnician) return false;
+    if (!permissionCodes.has('team_members.update')) return true;
+
+    // A raw role-permission row is not necessarily an effective permission:
+    // PermissionGuard also checks the permission domain against access_scope.
+    // Apply that same check before allowing a Technician to bypass self-scope.
+    try {
+      await this.permissionsService.assertPermission(userId, 'team_members.update');
+      return false;
+    } catch (error) {
+      if (error instanceof ForbiddenException) return true;
+      throw error;
+    }
+  }
 
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('team_members.read')
   @Get()
-  findAll() {
+  async findAll(@CurrentUser() user: User) {
+    if (await this.isTechnicianSelfScoped(user.id)) {
+      const me = await this.service.findByUserId(user.id);
+      return me ? [me] : [];
+    }
     return this.service.findAll();
   }
 
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('team_members.read')
   @Get(UUID_PARAM)
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id') id: string, @CurrentUser() user: User) {
+    if (await this.isTechnicianSelfScoped(user.id) && id !== user.id) {
+      throw new ForbiddenException('Technicians can only view their own team-member record');
+    }
     const record = await this.service.findOne(id);
     if (!record) throw new NotFoundException(`TeamMember ${id} not found`);
     return record;
