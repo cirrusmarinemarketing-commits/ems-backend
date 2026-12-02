@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { ScheduledJob } from './entities/scheduled-job.entity';
 import { CreateScheduledJobDto } from './dto/create-scheduled-job.dto';
 import { UpdateScheduledJobDto } from './dto/update-scheduled-job.dto';
@@ -15,6 +15,14 @@ export class ScheduledJobService {
 
   findAll(): Promise<ScheduledJob[]> {
     return this.scheduledJobRepository.find({ order: { createdAt: 'DESC' } });
+  }
+
+  findByIds(ids: string[]): Promise<ScheduledJob[]> {
+    if (ids.length === 0) return Promise.resolve([]);
+    return this.scheduledJobRepository.find({
+      where: { id: In(ids) },
+      order: { createdAt: 'DESC' },
+    });
   }
 
   findOne(id: string): Promise<ScheduledJob | null> {

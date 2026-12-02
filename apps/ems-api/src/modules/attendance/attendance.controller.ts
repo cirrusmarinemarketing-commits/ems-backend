@@ -2,8 +2,6 @@ import { Controller, ForbiddenException, Get, NotFoundException, Param, Query, U
 import { AttendanceRecordService } from './attendance.service';
 import { QueryAttendanceDto, assertValidAttendanceQuery } from './dto/query-attendance.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionGuard } from '../auth/guards/permission.guard';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PermissionsService } from '../auth/permissions.service';
 import { User } from '../user-access/entities/user.entity';
@@ -31,10 +29,10 @@ export class AttendanceRecordController {
   // runs first, before any permission-codes lookup or query, so a
   // malformed request (e.g. `page` without `limit`) is rejected with 400
   // without the extra DB round trip.
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('attendance.read')
+  @UseGuards(JwtAuthGuard)
   @Get()
   async findAll(@Query() query: QueryAttendanceDto, @CurrentUser() user: User) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'attendance.read');
     assertValidAttendanceQuery(query);
     const options = { from: query.from, to: query.to, page: query.page, limit: query.limit };
     if (await this.canSeeAllAttendance(user.id)) {
@@ -43,10 +41,10 @@ export class AttendanceRecordController {
     return this.service.findAll(user.id, options);
   }
 
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('attendance.read')
+  @UseGuards(JwtAuthGuard)
   @Get(':id')
   async findOne(@Param('id') id: string, @CurrentUser() user: User) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'attendance.read');
     const record = await this.service.findOne(id);
     if (!record) throw new NotFoundException(`AttendanceRecord ${id} not found`);
     if (await this.canSeeAllAttendance(user.id)) return record;

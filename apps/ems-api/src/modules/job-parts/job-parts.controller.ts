@@ -118,7 +118,7 @@ export class JobPartController {
   private async sessionWorkOrderIds(userId: string): Promise<string[]> {
     const me = await this.teamMemberService.findByUserId(userId);
     if (!me) return [];
-    const sessions = await this.workSessionService.findAll({ teamMemberId: me.id });
+    const sessions = await this.workSessionService.findAll({ userId: me.id });
     return [...new Set(sessions.filter((s) => s.workOrderId).map((s) => s.workOrderId as string))];
   }
 

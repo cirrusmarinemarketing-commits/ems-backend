@@ -222,7 +222,7 @@ export class ClockAttendanceService {
   // Employee Attendance with Job Work Session" and "Do not automatically
   // close an open Job Work Session."
   private async assertNoOpenWorkSession(employeeId: string): Promise<void> {
-    const openSession = await this.workSessionRepository.findOne({ where: { teamMemberId: employeeId, checkOutAt: IsNull() } });
+    const openSession = await this.workSessionRepository.findOne({ where: { userId: employeeId, checkOutAt: IsNull() } });
     if (openSession) {
       throw new ConflictException(
         `employee ${employeeId} still has an open Job Work Session (${openSession.id}); check out of the active job first before clocking out of Employee Attendance`,

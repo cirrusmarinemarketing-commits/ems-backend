@@ -5,18 +5,12 @@ import { AppAttendanceController } from './app-attendance.controller';
 import type { AppAttendanceService } from './app-attendance.service';
 import type { User } from '../user-access/entities/user.entity';
 import { QueryMyScansDto } from './dto/query-my-scans.dto';
-import { PERMISSION_KEY } from '../auth/decorators/require-permission.decorator';
 
 // claude_prompt.txt (v140 -- Implement Self-Service My Scans API): this
 // repo's existing node:test convention (plain fakes, no NestJS
 // TestingModule/DI container) -- same shape as clock.controller.spec.ts.
 // Only `getMyScans()` is exercised here; `submitEvent`/`getStatus`/
-// `resolvePendingCheckout` are untouched by this round and already had no
-// spec file. `import 'reflect-metadata'` is required at the top of this
-// file specifically (not needed by the service spec) because the
-// metadata test below reads decorator metadata (`@RequirePermission`)
-// directly via `Reflect.getMetadata` -- NestJS's own decorators rely on
-// that polyfill being loaded in-process.
+// `resolvePendingCheckout` are not exercised by these tests.
 
 function makeUser(id: string): User {
   return { id } as User;
@@ -28,14 +22,20 @@ function query(fields: Partial<QueryMyScansDto> = {}): QueryMyScansDto {
 
 function makeController() {
   const calls: { userId: string; options: unknown }[] = [];
+  const authorizationCalls: { userId: string; permission: string }[] = [];
   const service = {
     getMyScans: async (userId: string, options?: unknown) => {
       calls.push({ userId, options });
       return [];
     },
   } as unknown as AppAttendanceService;
+  const permissions = {
+    assertPermissionOrTechnician: async (userId: string, permission: string) => {
+      authorizationCalls.push({ userId, permission });
+    },
+  } as never;
 
-  return { controller: new AppAttendanceController(service), calls };
+  return { controller: new AppAttendanceController(service, permissions), calls, authorizationCalls };
 }
 
 test("getMyScans: the authenticated user's id (from @CurrentUser()) is passed to the service", async () => {
@@ -73,7 +73,8 @@ test('getMyScans: QueryMyScansDto carries no employeeId/userId field for a clien
   assert.deepEqual(Object.keys(dto).sort(), ['from']);
 });
 
-test('getMyScans: requires the attendance.read permission, not the elevated device_scans.read', () => {
-  const metadata = Reflect.getMetadata(PERMISSION_KEY, AppAttendanceController.prototype.getMyScans);
-  assert.equal(metadata, 'attendance.read');
+test('getMyScans: applies the Technician-only self-service permission check', async () => {
+  const { controller, authorizationCalls } = makeController();
+  await controller.getMyScans(query(), makeUser('user-1'));
+  assert.deepEqual(authorizationCalls, [{ userId: 'user-1', permission: 'attendance.read' }]);
 });

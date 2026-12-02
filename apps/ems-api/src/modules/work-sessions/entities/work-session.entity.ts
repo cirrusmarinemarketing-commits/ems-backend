@@ -3,18 +3,24 @@ import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateCol
 // Maps to hr.work_sessions in database/schema.sql (§31) -- the real
 // check-in/check-out ledger. Exactly one of projectId/workOrderId/
 // scheduledJobId/taskId must be set (chk_work_sessions_one_target), and at
-// most one row per team_member_id may have checkOutAt IS NULL at a time
+// most one row per user_id may have checkOutAt IS NULL at a time
 // (idx_work_sessions_one_open_per_employee, a partial unique index).
 @Entity({ name: 'work_sessions', schema: 'hr' })
 export class WorkSession {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  // [One user column per person link] Column renamed team_member_id ->
-  // user_id (claude_prompt.txt / PROGRESS_LOG.md v30) -- TS property name
-  // kept exactly as teamMemberId since it's the API's own field name.
+  // [Work Sessions Identity Refactoring, claude_prompt.txt] The physical
+  // column was already renamed team_member_id -> user_id by migration
+  // 1788520000000 (OneUserColumnPerLinkPartBRenameTeamMember); only the
+  // TypeORM property name had been deliberately kept as `teamMemberId`
+  // ("it's the API's own field name"). This round finishes that: the
+  // property is now `userId`, resolving directly to core.users.id (the
+  // authenticated JWT user for self-service check-in) -- no separate
+  // TeamMember identity. No DB change needed here; the column was already
+  // `user_id`.
   @Column({ name: 'user_id', type: 'uuid' })
-  teamMemberId: string;
+  userId: string;
 
   @Column({ name: 'project_id', type: 'uuid', nullable: true })
   projectId: string | null;

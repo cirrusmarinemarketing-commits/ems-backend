@@ -76,6 +76,35 @@ export class PermissionsService {
     }
   }
 
+  // A Technician role is an app-flow marker, not a blanket permission
+  // grant. This fallback is only for handlers that independently enforce
+  // caller ownership before returning or changing data (the mobile app's
+  // self-service attendance, assigned-job and technician-report paths).
+  // Existing explicit grants still pass through the normal domain/scope
+  // check; the role fallback is limited to non-office permissions and does
+  // not override an explicitly incompatible access_scope.
+  async assertPermissionOrTechnician(userId: string, code: string): Promise<void> {
+    const codes = await this.getPermissionCodesForUser(userId);
+    if (codes.has(code)) return this.assertPermission(userId, code);
+
+    if (!(await this.isTechnician(userId))) {
+      throw new ForbiddenException(`Missing permission: ${code}`, { errorCode: 'PERMISSION_DENIED' });
+    }
+
+    const domain = await this.getPermissionDomain(code);
+    if (!domain || domain === 'office') {
+      throw new ForbiddenException(`Missing permission: ${code}`, { errorCode: 'PERMISSION_DENIED' });
+    }
+
+    const scope = await this.getAccessScope(userId);
+    if (domain !== 'shared' && scope && scope !== 'hybrid' && scope !== `${domain}_only`) {
+      throw new ForbiddenException(
+        `Missing permission: ${code} (this account's access scope is ${scope}, but ${code} is an ${domain}-side permission)`,
+        { errorCode: 'PERMISSION_DENIED' },
+      );
+    }
+  }
+
   async isTechnician(userId: string): Promise<boolean> {
     const rows: { exists: boolean }[] = await this.dataSource.query(
       `
@@ -92,6 +121,26 @@ export class PermissionsService {
   async assertIsTechnician(userId: string, action: string): Promise<void> {
     if (!(await this.isTechnician(userId))) {
       throw new ForbiddenException(`Only technician accounts can ${action}`);
+    }
+  }
+
+  async isTechnicianOrAdmin(userId: string): Promise<boolean> {
+    const rows: { exists: boolean }[] = await this.dataSource.query(
+      `
+      SELECT EXISTS (
+        SELECT 1 FROM core.user_roles ur
+        JOIN core.roles r ON r.id = ur.role_id
+        WHERE ur.user_id = $1 AND r.name IN ('Technician', 'Admin')
+      ) AS exists
+      `,
+      [userId],
+    );
+    return rows[0]?.exists ?? false;
+  }
+
+  async assertIsTechnicianOrAdmin(userId: string, action: string): Promise<void> {
+    if (!(await this.isTechnicianOrAdmin(userId))) {
+      throw new ForbiddenException(`Only Technician or Admin accounts can ${action}`);
     }
   }
 

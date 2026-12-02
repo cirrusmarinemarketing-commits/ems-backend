@@ -15,7 +15,13 @@ export class Compensation {
   @Column({ name: 'compensation_type', type: 'varchar' })
   compensationType: string;
 
-  @Column({ name: 'base_salary', type: 'numeric', precision: 14, scale: 2 })
+  // [Employee Salary Migration, Permission Verification and Backend API
+  // Validation, claude_prompt.txt v2] scale widened 2 -> 3 by migration
+  // 1788548000000 so this column can hold the full precision of its
+  // migration source, core.employees.salary (numeric(10,3)), without
+  // rounding. synchronize is permanently false in this project -- this
+  // metadata documents the real column, it does not generate it.
+  @Column({ name: 'base_salary', type: 'numeric', precision: 14, scale: 3 })
   baseSalary: string;
 
   @Column({ name: 'payment_frequency', type: 'varchar' })

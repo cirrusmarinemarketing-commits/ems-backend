@@ -1,10 +1,9 @@
 import { Body, Controller, Get, HttpStatus, Post, Query, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-import { PermissionGuard } from '../auth/guards/permission.guard';
-import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { User } from '../user-access/entities/user.entity';
+import { PermissionsService } from '../auth/permissions.service';
 import { AppAttendanceService } from './app-attendance.service';
 import { SubmitAttendanceEventDto } from './dto/submit-attendance-event.dto';
 import { ResolvePendingCheckoutDto } from './dto/resolve-pending-checkout.dto';
@@ -21,16 +20,19 @@ import { QueryMyScansDto } from './dto/query-my-scans.dto';
 // v77), so there is nothing for two routes to mean differently.
 @Controller('app-attendance')
 export class AppAttendanceController {
-  constructor(private readonly service: AppAttendanceService) {}
+  constructor(
+    private readonly service: AppAttendanceService,
+    private readonly permissionsService: PermissionsService,
+  ) {}
 
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('attendance.create')
+  @UseGuards(JwtAuthGuard)
   @Post('events')
   async submitEvent(
     @Body() dto: SubmitAttendanceEventDto,
     @CurrentUser() user: User,
     @Res({ passthrough: true }) res: Response,
   ) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'attendance.create');
     const { event, replay } = await this.service.submitEvent(user.id, dto);
     // Fresh insertion -> 201 (Nest's own default for @Post()); idempotent
     // replay -> 200, set explicitly here since it differs from that
@@ -39,10 +41,10 @@ export class AppAttendanceController {
     return event;
   }
 
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('attendance.read')
+  @UseGuards(JwtAuthGuard)
   @Get('status')
   async getStatus(@CurrentUser() user: User) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'attendance.read');
     return this.service.getStatus(user.id);
   }
 
@@ -54,10 +56,10 @@ export class AppAttendanceController {
   // reuse. `user.id` (from the JWT via `@CurrentUser()`) is the only
   // identity ever passed to the service -- `QueryMyScansDto` has no
   // `employeeId`/`userId` field for a caller to supply in the first place.
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('attendance.read')
+  @UseGuards(JwtAuthGuard)
   @Get('my-scans')
   async getMyScans(@Query() query: QueryMyScansDto, @CurrentUser() user: User) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'attendance.read');
     return this.service.getMyScans(user.id, {
       from: query.from,
       to: query.to,
@@ -74,14 +76,14 @@ export class AppAttendanceController {
   // inserts a new hr.device_scans row under the authenticated user's own
   // identity, the same create-shaped action `attendance.create` already
   // gates; no new permission string was introduced for it.
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('attendance.create')
+  @UseGuards(JwtAuthGuard)
   @Post('pending-checkout/resolve')
   async resolvePendingCheckout(
     @Body() dto: ResolvePendingCheckoutDto,
     @CurrentUser() user: User,
     @Res({ passthrough: true }) res: Response,
   ) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'attendance.create');
     const { event, replay } = await this.service.resolvePendingCheckout(user.id, dto);
     // Same 201-fresh/200-replay convention as submitEvent.
     res.status(replay ? HttpStatus.OK : HttpStatus.CREATED);
