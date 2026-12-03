@@ -31,4 +31,11 @@ export class ToolCheckoutService {
     const [withName] = await this.attachNames([row]);
     return withName;
   }
+
+  // [Complete EMS Backend Security Audit, claude_prompt.txt v225 --
+  // Finding 3] Self-scoping for non-elevated (Staff/Technician) callers.
+  async findAllForBorrower(borrowerId: string): Promise<ToolCheckout[]> {
+    const rows = await this.toolCheckoutRepository.find({ where: { borrowerId }, order: { createdAt: 'DESC' } });
+    return this.attachNames(rows);
+  }
 }

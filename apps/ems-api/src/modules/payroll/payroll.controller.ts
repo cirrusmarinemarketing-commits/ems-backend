@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { PayrollRecordService } from './payroll.service';
 import { CreatePayrollRecordDto } from './dto/create-payroll-record.dto';
 import { UpdatePayrollRecordDto } from './dto/update-payroll-record.dto';
@@ -11,6 +11,7 @@ import { User } from '../user-access/entities/user.entity';
 import { CompensationService } from '../compensation/compensation.service';
 import { CompensationType, PaymentFrequency } from '../compensation/dto/create-compensation.dto';
 import { TeamMemberService } from '../team-members/team-members.service';
+import { PermissionsService } from '../auth/permissions.service';
 import { toBangkokDateKey } from '../../common/bangkok-time.util';
 
 const UUID_PARAM = ':id';
@@ -26,17 +27,50 @@ export class PayrollRecordController {
     // Backend routes and services wherever possible."
     private readonly compensationService: CompensationService,
     private readonly teamMemberService: TeamMemberService,
+    // [Comprehensive Backend Authorization Audit, claude_prompt.txt v224 --
+    // Finding 1] Used by findAll/findOne's self-scoping check below.
+    private readonly permissionsService: PermissionsService,
   ) {}
+
+  // [v224, Finding 1] `payroll.read` alone used to be the ONLY gate on
+  // this whole controller's reads -- confirmed live (v220) that the
+  // Technician role holds `payroll.read`, and v223's audit confirmed
+  // findAll/findOne had NO additional ownership check, so a Technician
+  // could retrieve ANY employee's calculated pay (basicPay/grossPay/
+  // netPay/hourlyRate, directly on PayrollRecord) by supplying a
+  // different employeeId or by calling unscoped. Fixed by reusing the
+  // existing `compensation.read` permission (the "approved compensation/
+  // payroll permission model" v221/v222 already established) as the
+  // elevated tier: holding only `payroll.read` now means "my own records
+  // only"; holding `compensation.read` as well means "any employee's,
+  // same as /compensation and /payroll/employees already work." This
+  // does not require a new permission code or a new grant -- every role
+  // that needs to see other employees' payroll already holds
+  // compensation.read from v221's migration, and a Technician's existing
+  // payroll.read keeps working for their OWN records, satisfying "do not
+  // simply remove all access for Technicians if they need to view their
+  // own payroll-related records."
+  private async canViewAllPayroll(userId: string): Promise<boolean> {
+    const codes = await this.permissionsService.getPermissionCodesForUser(userId);
+    return codes.has('compensation.read');
+  }
 
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('payroll.read')
   @Get()
-  findAll(
+  async findAll(
+    @CurrentUser() user: User,
     @Query('employeeId') employeeId?: string,
     @Query('payrollPeriodId') payrollPeriodId?: string,
     @Query('status') status?: string,
   ) {
-    return this.service.findAll({ employeeId, payrollPeriodId, status });
+    const canViewAll = await this.canViewAllPayroll(user.id);
+    // Non-elevated caller: ignore whatever employeeId was supplied (if
+    // any) and always resolve to the caller's own records -- same "do
+    // not trust a client-supplied employeeId for own-salary requests"
+    // principle v221 applied to /compensation/current.
+    const scopedEmployeeId = canViewAll ? employeeId : user.id;
+    return this.service.findAll({ employeeId: scopedEmployeeId, payrollPeriodId, status });
   }
 
   // [Employee Salary Data Migration, Backend API and Authorization,
@@ -115,12 +149,17 @@ export class PayrollRecordController {
     });
   }
 
+  // [v224, Finding 1] Same self-scoping as findAll above -- a
+  // non-elevated caller may only fetch their own record by id.
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('payroll.read')
   @Get(UUID_PARAM)
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id') id: string, @CurrentUser() user: User) {
     const record = await this.service.findOne(id);
     if (!record) throw new NotFoundException(`PayrollRecord ${id} not found`);
+    if (record.employeeId !== user.id && !(await this.canViewAllPayroll(user.id))) {
+      throw new ForbiddenException('You can only view your own payroll records');
+    }
     return record;
   }
 

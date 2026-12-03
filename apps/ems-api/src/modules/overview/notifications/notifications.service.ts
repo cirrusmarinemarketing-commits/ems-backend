@@ -10,8 +10,13 @@ export class NotificationService {
     private readonly notificationRepository: Repository<Notification>,
   ) {}
 
-  findAll(): Promise<Notification[]> {
-    return this.notificationRepository.find({ order: { createdAt: 'DESC' } });
+  // [Comprehensive Backend Authorization Audit, claude_prompt.txt v224 --
+  // Finding 4] A notification's userId is its recipient -- there is no
+  // legitimate business case for any role to browse another employee's
+  // private notification inbox, so this is unconditionally self-scoped
+  // (no elevated-role bypass, unlike team-members/expense-claims/kpi).
+  findAllForRecipient(userId: string): Promise<Notification[]> {
+    return this.notificationRepository.find({ where: { userId }, order: { createdAt: 'DESC' } });
   }
 
   findOne(id: string): Promise<Notification | null> {

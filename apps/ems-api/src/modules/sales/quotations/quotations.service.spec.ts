@@ -266,6 +266,20 @@ test('replace(): a draft quotation can still be fully edited, authorized via sal
   assert.deepEqual(spy.calls, [{ userId: 'u1', code: 'sales.read' }]);
 });
 
+test('replace(): persists a standalone customer name when no client is linked', async () => {
+  const { service, queries } = makeReplaceService({ currentStatus: 'draft' });
+  await service.replace('q1', {
+    customerName: '  Walk-in Customer  ',
+    quotationDate: '2026-11-14',
+    companyId: '22222222-2222-2222-2222-222222222222',
+    clientId: undefined,
+  } as never, 'u1');
+  const updateCall = queries.find((q) => q.sql.includes('UPDATE sales.quotations SET'));
+  assert.ok(updateCall?.sql.includes('customer_name = $4'));
+  assert.equal(updateCall?.params[2], null);
+  assert.equal(updateCall?.params[3], 'Walk-in Customer');
+});
+
 test('replace(): draft editing never asks for sales.update or sales.revise', async () => {
   const { service, spy } = makeReplaceService({ currentStatus: 'draft', throwsFor: 'sales.update' });
   await service.replace('q1', MINIMAL_REPLACE_DTO, 'u1');
@@ -293,6 +307,8 @@ function makeRevisionService(opts: {
     : {
       id: 'src-1',
       status: opts.sourceStatus,
+      customer_name: 'Source Customer',
+      effective_customer_name: 'Source Customer',
       company_id: 'company-1',
       client_id: 'client-1',
       subtotal: '100.00',
@@ -322,7 +338,7 @@ function makeRevisionService(opts: {
     rollbackTransaction: async () => {},
     release: async () => {},
     query: async (sql: string, params: unknown[] = []) => {
-      if (sql.includes('SELECT * FROM sales.quotations WHERE id = $1 FOR UPDATE')) {
+      if (sql.includes('FROM sales.quotations q') && sql.includes('FOR UPDATE OF q')) {
         return source ? [source] : [];
       }
       if (sql.includes('FROM core.companies')) {
@@ -417,6 +433,7 @@ test('createRevision(): copies applicable business data onto the new Revision', 
   //  import_tax_total, ctl_total, discount_amount, tax_amount, total,
   //  ctl_items, created_by, company_id, revised_from_id]
   assert.equal(params[1], 'client-1'); // client_id copied
+  assert.equal(params[26], 'Source Customer'); // customer name copied
   assert.equal(params[9], 'source notes'); // notes copied
   assert.equal(params[10], 'source terms'); // terms copied
   assert.equal(params[11], 'project-1'); // project_id copied
@@ -504,6 +521,23 @@ const MINIMAL_CREATE_DTO = {
 const VESSEL_A = '33333333-3333-3333-3333-333333333333';
 const VESSEL_B = '44444444-4444-4444-4444-444444444444';
 const PROJECT_A = '55555555-5555-5555-5555-555555555555';
+
+test('create(): requires and persists customerName without requiring a linked client', async () => {
+  const { service, queries } = makeCreateService({});
+  await service.create({ ...MINIMAL_CREATE_DTO, clientId: undefined, customerName: '  Walk-in Customer  ' } as never, 'u1');
+  const insertCall = queries.find((q) => q.sql.includes('INSERT INTO sales.quotations'));
+  assert.ok(insertCall?.sql.includes('customer_name'));
+  assert.equal(insertCall?.params[1], null); // client_id may be unlinked
+  assert.equal(insertCall?.params[26], 'Walk-in Customer'); // standalone name is persisted
+});
+
+test('create(): rejects a blank customerName even when clientId is absent', async () => {
+  const { service } = makeCreateService({});
+  await assert.rejects(
+    () => service.create({ ...MINIMAL_CREATE_DTO, clientId: undefined, customerName: '   ' } as never, 'u1'),
+    BadRequestException,
+  );
+});
 
 test('create(): persists vesselId (no project) when the vessel exists', async () => {
   const { service, queries } = makeCreateService({ vessels: { [VESSEL_A]: true } });

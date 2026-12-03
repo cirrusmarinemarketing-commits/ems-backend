@@ -11,6 +11,9 @@ export class Quotation {
   @Column({ name: 'client_id', type: 'uuid', nullable: true })
   clientId: string | null;
 
+  @Column({ name: 'customer_name', type: 'text', nullable: true })
+  customerName: string | null;
+
   @Column({ name: 'issue_date', type: 'date' })
   issueDate: string;
 

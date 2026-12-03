@@ -76,12 +76,24 @@ export class WorkingScheduleController {
     return { current };
   }
 
+  // [Complete EMS Backend Security Audit, claude_prompt.txt v225 --
+  // Finding 5] findAll/findCurrent above were already self-scoped by an
+  // earlier round -- this route was missed, letting a non-elevated caller
+  // bypass the list-level scoping entirely by fetching another employee's
+  // WorkingSchedule row directly by id. Same `me.id` (hr.team_members.id,
+  // not core.users.id) comparison findAll already uses.
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('attendance.read')
   @Get(UUID_PARAM)
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id') id: string, @CurrentUser() user: User) {
     const record = await this.service.findOne(id);
     if (!record) throw new NotFoundException(`WorkingSchedule ${id} not found`);
+    if (!(await this.canSeeAllSchedules(user.id))) {
+      const me = await this.teamMemberService.findByUserId(user.id);
+      if (!me || record.employeeId !== me.id) {
+        throw new ForbiddenException('You can only view your own working schedule');
+      }
+    }
     return record;
   }
 

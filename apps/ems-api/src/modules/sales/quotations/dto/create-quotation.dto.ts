@@ -4,6 +4,7 @@ import {
   IsBoolean,
   IsDateString,
   IsIn,
+  IsNotEmpty,
   IsNumber,
   IsObject,
   IsOptional,
@@ -338,9 +339,9 @@ export class CreateQuotationDto {
   @IsString()
   clientId?: string;
 
-  @IsOptional()
   @IsString()
-  customerName?: string;
+  @IsNotEmpty()
+  customerName: string;
 
   @IsOptional()
   @IsString()

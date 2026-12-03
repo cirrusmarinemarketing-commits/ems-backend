@@ -17,6 +17,8 @@ import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { QtHandoffExchangeDto } from './dto/qt-handoff-exchange.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { PermissionGuard } from './guards/permission.guard';
+import { RequirePermission } from './decorators/require-permission.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
 
 import { User } from '../user-access/entities/user.entity';
@@ -259,7 +261,21 @@ export class AuthController {
   /**
    * Get user by ID.
    */
-  @UseGuards(JwtAuthGuard)
+  // [Complete EMS Backend Security Audit, claude_prompt.txt v225 --
+  // Finding 1, CRITICAL] This route had only JwtAuthGuard -- no
+  // PermissionGuard, no @RequirePermission at all -- so ANY authenticated
+  // user of any role (Technician/Staff/Viewer included) could fetch any
+  // other employee's full PII (email/phone/address/city/country/
+  // employeeCode/accessScope/lastLoginAt via buildUserResponse(), the same
+  // shape /auth/me returns) by supplying an arbitrary user id. Confirmed
+  // unused by both Flutter and the Web app (grepped both, zero call
+  // sites) -- fixed by gating on the existing `user_access.read`
+  // permission, the exact code the equivalent admin lookup
+  // (`GET /user-access/users/:id/details`) already uses for the same
+  // "look up an arbitrary user by id" operation, confirmed not held by
+  // Staff or Viewer.
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('user_access.read')
   @Get('users/:id')
   async getUserById(
     @Param('id') id: string,

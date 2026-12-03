@@ -31,4 +31,11 @@ export class CertificationService {
     const [withName] = await this.attachNames([row]);
     return withName;
   }
+
+  // [Complete EMS Backend Security Audit, claude_prompt.txt v225 --
+  // Finding 4] Self-scoping for non-elevated (Staff/Technician) callers.
+  async findAllForMember(memberId: string): Promise<Certification[]> {
+    const rows = await this.certificationRepository.find({ where: { memberId }, order: { createdAt: 'DESC' } });
+    return this.attachNames(rows);
+  }
 }

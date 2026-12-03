@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { PayrollLineItem } from './entities/payroll-line-item.entity';
 import { CreatePayrollLineItemDto } from './dto/create-payroll-line-item.dto';
 import { PayrollRecord } from '../payroll/entities/payroll-record.entity';
@@ -31,6 +31,37 @@ export class PayrollLineItemService {
 
   findOne(id: string): Promise<PayrollLineItem | null> {
     return this.repository.findOne({ where: { id } });
+  }
+
+  // [Comprehensive Backend Authorization Audit, claude_prompt.txt v224
+  // -- Finding 2] A PayrollLineItem carries no employeeId of its own --
+  // ownership is always via its parent PayrollRecord. Used by the
+  // controller's self-scoping check (a line item's parent record's
+  // owner, never the line item id itself, decides who may see it).
+  async getParentEmployeeId(payrollRecordId: string): Promise<string | null> {
+    const parent = await this.payrollRecordRepository.findOne({
+      where: { id: payrollRecordId },
+      select: ['employeeId'],
+    });
+    return parent?.employeeId ?? null;
+  }
+
+  // [v224, Finding 2] Self-service listing: every line item belonging to
+  // ANY of this employee's own payroll records, never another
+  // employee's -- used when the caller lacks the elevated
+  // `compensation.read` tier and did not name one specific
+  // payrollRecordId (which the controller instead ownership-checks
+  // directly via getParentEmployeeId before calling the plain findAll).
+  async findAllForEmployee(employeeId: string): Promise<PayrollLineItem[]> {
+    const ownRecords = await this.payrollRecordRepository.find({
+      where: { employeeId },
+      select: ['id'],
+    });
+    if (ownRecords.length === 0) return [];
+    return this.repository.find({
+      where: { payrollRecordId: In(ownRecords.map((r) => r.id)) },
+      order: { createdAt: 'ASC' },
+    });
   }
 
   private async assertParentEditable(payrollRecordId: string): Promise<PayrollRecord> {

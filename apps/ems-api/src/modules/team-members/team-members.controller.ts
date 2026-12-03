@@ -36,12 +36,24 @@ export class TeamMemberController {
     private readonly permissionsService: PermissionsService,
   ) {}
 
-  private async isTechnicianSelfScoped(userId: string): Promise<boolean> {
-    const [isTechnician, permissionCodes] = await Promise.all([
+  // [Comprehensive Backend Authorization Audit, claude_prompt.txt v224 --
+  // Finding 4] Previously keyed only on isTechnician(), so a Staff-role
+  // holder (role description: "Create/read access on OWN operational
+  // records; no access to finance, payroll, settings, or user access") who
+  // is not also a Technician fell through to the unrestricted findAll()/
+  // findOne() path below -- getting every employee's PII (email, phone,
+  // address, employment info) from GET /team-members despite Staff's own
+  // documented self-service-only design. Viewer is deliberately NOT added
+  // here: its role description is explicit broad org-wide read ("Read-only
+  // access across operational modules"), so restricting it would be an
+  // unrequested behavior change, not a confirmed-vulnerability fix.
+  private async isSelfServiceScoped(userId: string): Promise<boolean> {
+    const [isTechnician, isStaff, permissionCodes] = await Promise.all([
       this.permissionsService.isTechnician(userId),
+      this.permissionsService.isStaff(userId),
       this.permissionsService.getPermissionCodesForUser(userId),
     ]);
-    if (!isTechnician) return false;
+    if (!isTechnician && !isStaff) return false;
     if (!permissionCodes.has('team_members.update')) return true;
 
     // A raw role-permission row is not necessarily an effective permission:
@@ -60,7 +72,7 @@ export class TeamMemberController {
   @RequirePermission('team_members.read')
   @Get()
   async findAll(@CurrentUser() user: User) {
-    if (await this.isTechnicianSelfScoped(user.id)) {
+    if (await this.isSelfServiceScoped(user.id)) {
       const me = await this.service.findByUserId(user.id);
       return me ? [me] : [];
     }
@@ -71,8 +83,8 @@ export class TeamMemberController {
   @RequirePermission('team_members.read')
   @Get(UUID_PARAM)
   async findOne(@Param('id') id: string, @CurrentUser() user: User) {
-    if (await this.isTechnicianSelfScoped(user.id) && id !== user.id) {
-      throw new ForbiddenException('Technicians can only view their own team-member record');
+    if (await this.isSelfServiceScoped(user.id) && id !== user.id) {
+      throw new ForbiddenException('You can only view your own team-member record');
     }
     const record = await this.service.findOne(id);
     if (!record) throw new NotFoundException(`TeamMember ${id} not found`);
