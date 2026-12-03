@@ -72,6 +72,7 @@ before(async () => {
     {} as never, // PayrollRecordService -- not exercised by these two routes
     compensationService,
     { findAll: async () => [] } as never, // TeamMemberService -- roster composition already covered by payroll.controller.spec.ts's unit test; this file is about authorization, not roster shape
+    permissionsService, // real PermissionsService, same real DB -- used by Finding 1's new self-scoping check
   );
 });
 

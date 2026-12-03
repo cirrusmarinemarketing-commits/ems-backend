@@ -1,7 +1,12 @@
-import { IsDateString, IsOptional, IsString, Length } from 'class-validator';
+import { IsDateString, IsNotEmpty, IsOptional, IsString, Length } from 'class-validator';
 import { IsUuidLike } from '../../../../common/is-uuid-like';
 
 export class UpdateQuotationDto {
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  customerName?: string;
+
   @IsOptional()
   @IsUuidLike()
   clientId?: string;

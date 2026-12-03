@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { InventoryItem } from '../items/entities/inventory-item.entity';
@@ -31,23 +31,20 @@ export type LotLineSearchRow = {
   remainingQuantity: string;
 };
 
-// claude_prompt.txt ("Round 11: Stock adjustments"), Task 2: "Following
-// the requisitions module: create, list, get one, approve, reject
-// (authentication only)." Shaped directly on requisitions.service.ts --
-// create() reserves stock immediately (single named lot, via the
-// stock_adjustment_lines insert trigger; the insert itself fails with a
-// clean error if the lot doesn't have enough available quantity, caught
-// below the same way createRequisition() catches the FIFO equivalent).
+// claude_prompt.txt ("Round 11: Stock adjustments"), Task 2: shaped
+// directly on requisitions.service.ts -- create() reserves stock
+// immediately (single named lot, via the stock_adjustment_lines insert
+// trigger; the insert itself fails with a clean error if the lot doesn't
+// have enough available quantity, caught below the same way
+// createRequisition() catches the FIFO equivalent).
 //
-// "(authentication only)" applies to every route in this module, not a
-// subset -- unlike Round 4's requisitions, where that phrase trailed a
-// mixed list of already-permission-gated existing routes and genuinely
-// new ones, every route here is new. The alternative reading (gate
-// create/list/getOne with a PermissionGuard by analogy to requisitions)
-// would require inventing permission codes that don't exist yet, which
-// the standing rule forbids outright ("do not add, change, or remove any
-// permission, role, or permission check anywhere") -- that rule, not the
-// Round 4 precedent, is what actually settles this.
+// [v229 update] All five routes were originally authentication-only,
+// reasoned at the time from "no permission codes exist yet for this
+// feature" -- confirmed, on investigation, to be an incomplete premise:
+// `core.permissions` already had a dormant `stock_adjustments.create`
+// code, just never wired to this controller. v229 added the two missing
+// actions (`.read`, `.approve`) and wired all five routes in
+// stock-adjustments.controller.ts, plus the self-approval check below.
 @Injectable()
 export class StockAdjustmentsService {
   constructor(
@@ -144,6 +141,30 @@ export class StockAdjustmentsService {
     return { ...adjustment, lines };
   }
 
+  // claude_prompt.txt ("v229 -- Complete Stock Adjustment Authorization
+  // and Lifecycle Security Remediation"), Section 4: `reviewedBy` is
+  // already the authenticated caller's own id, resolved server-side by
+  // the controller via @CurrentUser() -- never a client-supplied field,
+  // so there is nothing to spoof here; this check only needs to compare
+  // it against the adjustment's own `createdBy`, the canonical identity
+  // already set the same way at creation time (never trusted from the
+  // client either -- see createAdjustment() above). Checked BEFORE any
+  // field mutation or repo.save() call, so no reservation/ledger/status
+  // change can occur on a self-approval attempt. Deliberately NOT applied
+  // to rejectAdjustment() below -- a creator withdrawing their own
+  // pending adjustment is a normal self-service action, not the
+  // separation-of-duties concern self-APPROVAL is; no existing business
+  // policy anywhere in this codebase restricts self-rejection, and adding
+  // that restriction here would be introducing a new rule beyond what's
+  // established, which this round's own task explicitly cautions against.
+  private assertNotSelfApproval(adjustment: StockAdjustment, reviewedBy: string): void {
+    if (adjustment.createdBy === reviewedBy) {
+      throw new ForbiddenException('You cannot approve a stock adjustment you created yourself', {
+        errorCode: 'STOCK_ADJUSTMENT_SELF_APPROVAL_FORBIDDEN',
+      });
+    }
+  }
+
   async approveAdjustment(id: string, reviewedBy: string): Promise<StockAdjustment> {
     await this.requestExpiryService.expireStaleRequests();
     const repo = this.dataSource.getRepository(StockAdjustment);
@@ -152,6 +173,7 @@ export class StockAdjustmentsService {
     if (adjustment.status !== AdjustmentStatus.PENDING) {
       throw new BadRequestException('Only a pending stock adjustment can be approved');
     }
+    this.assertNotSelfApproval(adjustment, reviewedBy);
     adjustment.status = AdjustmentStatus.APPROVED;
     adjustment.reviewedBy = reviewedBy;
     adjustment.reviewedAt = new Date();

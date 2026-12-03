@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import 'reflect-metadata';
 import { AuthController } from './auth.controller';
+import { PERMISSION_KEY } from './decorators/require-permission.decorator';
 import type { AuthService } from './auth.service';
 
 // claude_prompt.txt ("v189 -- Unified EMS & Quotation Authentication /
@@ -107,4 +109,17 @@ test('logout(): both present but both invalid -- no-op, no crash', async () => {
 
   assert.deepEqual(result, { ok: true });
   assert.deepEqual(invalidateCalls, []);
+});
+
+// [Complete EMS Backend Security Audit, claude_prompt.txt v225 --
+// Finding 1, CRITICAL regression test] GET /auth/users/:id used to carry
+// only JwtAuthGuard -- no PermissionGuard, no @RequirePermission -- so
+// any authenticated user of any role could fetch any other employee's
+// full PII by id. Fixed by requiring `user_access.read`, the same code
+// the equivalent GET /user-access/users/:id/details route already uses.
+test('getUserById() now requires the user_access.read permission (was unguarded before this round)', () => {
+  assert.equal(
+    Reflect.getMetadata(PERMISSION_KEY, AuthController.prototype.getUserById),
+    'user_access.read',
+  );
 });

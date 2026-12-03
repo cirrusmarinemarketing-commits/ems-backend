@@ -124,6 +124,25 @@ export class PermissionsService {
     }
   }
 
+  // [Comprehensive Backend Authorization Audit, claude_prompt.txt v224 --
+  // Finding 4] Staff's own role description is "Create/read access on own
+  // operational records" -- checked by role NAME, same pattern as
+  // isTechnician above, so callers needing to self-scope a Staff holder
+  // (team-members.controller.ts) don't have to invent a new permission code.
+  async isStaff(userId: string): Promise<boolean> {
+    const rows: { exists: boolean }[] = await this.dataSource.query(
+      `
+      SELECT EXISTS (
+        SELECT 1 FROM core.user_roles ur
+        JOIN core.roles r ON r.id = ur.role_id
+        WHERE ur.user_id = $1 AND r.name = 'Staff'
+      ) AS exists
+      `,
+      [userId],
+    );
+    return rows[0]?.exists ?? false;
+  }
+
   async isTechnicianOrAdmin(userId: string): Promise<boolean> {
     const rows: { exists: boolean }[] = await this.dataSource.query(
       `

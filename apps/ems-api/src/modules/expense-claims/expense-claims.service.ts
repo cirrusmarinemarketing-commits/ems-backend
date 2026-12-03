@@ -25,6 +25,13 @@ export class ExpenseClaimService {
     return this.attachNames(rows);
   }
 
+  // [Comprehensive Backend Authorization Audit, claude_prompt.txt v224 --
+  // Finding 4] Same self-scoping pattern as other domains this round.
+  async findAllForSubmitter(submitterId: string): Promise<ExpenseClaim[]> {
+    const rows = await this.expenseClaimRepository.find({ where: { submitterId }, order: { createdAt: 'DESC' } });
+    return this.attachNames(rows);
+  }
+
   async findOne(id: string): Promise<ExpenseClaim | null> {
     const row = await this.expenseClaimRepository.findOne({ where: { id } });
     if (!row) return null;

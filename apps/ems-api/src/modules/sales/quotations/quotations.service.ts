@@ -75,7 +75,7 @@ export class QuotationService {
               q.parts_subtotal AS "partsSubtotal", q.shipping_total AS "shippingTotal",
               q.import_tax_total AS "importTaxTotal", q.ctl_total AS "ctlTotal",
               q.subtotal, q.discount_amount AS "discountAmount", q.tax_amount AS "taxAmount",
-              q.total, q.currency, q.client_id AS "clientId", c.name AS "customerName",
+              q.total, q.currency, q.client_id AS "clientId", COALESCE(q.customer_name, c.name) AS "customerName",
               c.company_name AS "customerCompany", q.project_id AS "projectId",
               p.name AS "projectName", q.vessel_id AS "vesselId", v.name AS "vesselName", q.description,
               q.created_at AS "createdAt", q.updated_at AS "updatedAt",
@@ -205,7 +205,7 @@ export class QuotationService {
     if (!dto.quotationDate) {
       throw new BadRequestException({ error: 'quotationDate is required' });
     }
-    if (!isUuidLike(dto.clientId)) {
+    if (dto.clientId && !isUuidLike(dto.clientId)) {
       throw new BadRequestException({ error: 'valid clientId is required' });
     }
     if (!isUuidLike(dto.companyId)) {
@@ -271,17 +271,17 @@ export class QuotationService {
            discount_type, discount_value, tax_rate, currency, notes, terms,
            project_id, vessel_id, description, location, parts_subtotal, shipping_total, import_tax_total,
            ctl_total, discount_amount, tax_amount, total, ctl_items, external_groups,
-           created_by, company_id, sent_at, accepted_at
+           created_by, company_id, sent_at, accepted_at, customer_name
          ) VALUES (
            $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,
            $24::jsonb,'[]'::jsonb,$25,$26,
            CASE WHEN $5::sales.quotation_status = 'sent' THEN now() ELSE NULL END,
-           CASE WHEN $5::sales.quotation_status = 'accepted' THEN now() ELSE NULL END
+           CASE WHEN $5::sales.quotation_status = 'accepted' THEN now() ELSE NULL END, $27
          )
          RETURNING id`,
         [
           number,
-          dto.clientId,
+          isUuidLike(dto.clientId) ? dto.clientId : null,
           issueDate,
           validUntil,
           status,
@@ -306,6 +306,7 @@ export class QuotationService {
           JSON.stringify(ctlItems),
           userId,
           dto.companyId,
+          dto.customerName.trim(),
         ],
       );
 
@@ -459,7 +460,7 @@ export class QuotationService {
     if (!dto.quotationDate) {
       throw new BadRequestException({ error: 'quotationDate is required' });
     }
-    if (!isUuidLike(dto.clientId)) {
+    if (dto.clientId && !isUuidLike(dto.clientId)) {
       throw new BadRequestException({ error: 'valid clientId is required' });
     }
 
@@ -537,19 +538,20 @@ export class QuotationService {
       await queryRunner.query(
         `UPDATE sales.quotations SET
    company_id = $2,
-   client_id = $3, issue_date = $4, valid_until = $5, subtotal = $6,
-   discount_type = 'percent', discount_value = $7, tax_rate = $8,
-   currency = $9, notes = $10, terms = $11, project_id = $12,
-   description = $13, location = $14, parts_subtotal = $15,
-   shipping_total = $16, import_tax_total = $17, ctl_total = $18,
-   discount_amount = $19, total = $20, ctl_items = $21::jsonb,
-   vessel_id = $22,
+   client_id = $3, customer_name = $4, issue_date = $5, valid_until = $6, subtotal = $7,
+   discount_type = 'percent', discount_value = $8, tax_rate = $9,
+   currency = $10, notes = $11, terms = $12, project_id = $13,
+   description = $14, location = $15, parts_subtotal = $16,
+   shipping_total = $17, import_tax_total = $18, ctl_total = $19,
+   discount_amount = $20, total = $21, ctl_items = $22::jsonb,
+   vessel_id = $23,
    external_groups = '[]'::jsonb, updated_at = now()
    WHERE id = $1`,
         [
           id,
           dto.companyId,
-          dto.clientId,
+          isUuidLike(dto.clientId) ? dto.clientId : null,
+          dto.customerName.trim(),
           issueDate,
           validUntil,
           partsSubtotal,
@@ -718,6 +720,9 @@ export class QuotationService {
     }
   }
   async update(id: string, dto: UpdateQuotationDto, userId: string): Promise<Quotation | null> {
+    if (dto.customerName !== undefined && (typeof dto.customerName !== 'string' || !dto.customerName.trim())) {
+      throw new BadRequestException({ error: 'customerName is required' });
+    }
     try {
       await this.dataSource.transaction(async (manager) => {
         // claude_prompt.txt ("v186"): lock and check before writing, same
@@ -744,7 +749,10 @@ export class QuotationService {
         }
         await this.permissionsService.assertPermission(userId, 'sales.read');
         await this.validateVesselProjectPair(manager, dto.vesselId, dto.projectId);
-        await manager.getRepository(Quotation).update({ id }, { ...dto });
+        await manager.getRepository(Quotation).update({ id }, {
+          ...dto,
+          ...(dto.customerName !== undefined ? { customerName: dto.customerName.trim() } : {}),
+        });
       });
     } catch (err) {
       rethrowDbError(err);
@@ -880,7 +888,10 @@ export class QuotationService {
       // concurrent transaction can flip this row's status out from under
       // this check.
       const sourceRows: Record<string, unknown>[] = await queryRunner.query(
-        `SELECT * FROM sales.quotations WHERE id = $1 FOR UPDATE`,
+        `SELECT q.*, COALESCE(q.customer_name, c.name) AS effective_customer_name
+         FROM sales.quotations q
+         LEFT JOIN crm.clients c ON c.id = q.client_id
+         WHERE q.id = $1 FOR UPDATE OF q`,
         [sourceId],
       );
       const source = sourceRows[0];
@@ -927,13 +938,13 @@ export class QuotationService {
            discount_type, discount_value, tax_rate, currency, notes, terms,
            project_id, vessel_id, description, location, parts_subtotal, shipping_total, import_tax_total,
            ctl_total, discount_amount, tax_amount, total, ctl_items, external_groups,
-           created_by, company_id, revised_from_id
+           created_by, company_id, revised_from_id, customer_name
          ) VALUES (
            $1,$2,$3,$4,'draft',$5,
            $6,$7,$8,$9,$10,$11,
            $12,$13,$14,$15,$16,$17,$18,
            $19,$20,$21,$22,$23::jsonb,'[]'::jsonb,
-           $24,$25,$26
+           $24,$25,$26,$27
          )
          RETURNING id`,
         [
@@ -963,6 +974,7 @@ export class QuotationService {
           userId,
           source.company_id,
           sourceId,
+          source.effective_customer_name ?? source.customer_name ?? null,
         ],
       );
 
