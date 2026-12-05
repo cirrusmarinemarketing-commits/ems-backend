@@ -69,4 +69,20 @@ export class InventoryItem {
 
   @Column({ name: 'updated_by', type: 'uuid', nullable: true })
   updatedBy: string | null;
+
+  // claude_prompt.txt ("v231 -- Inventory Item Activation and Reorder
+  // Point Implementation"): both columns already existed physically on
+  // inventory.items (confirmed against the real schema, nullable, same
+  // defaults) but were never mapped here -- see
+  // 1796183000000-InventoryItemActivationAndReorderPoint.ts for the full
+  // discovery. reorderPoint follows the same numeric(12,3)-as-string
+  // convention every other inventory quantity column in this codebase
+  // uses (lot_lines.quantity, stock_reservations.quantity,
+  // stock_adjustment_lines.quantity) -- never a JS number, to avoid
+  // floating-point precision loss on a NUMERIC column.
+  @Column({ name: 'is_active', type: 'boolean', default: true })
+  isActive: boolean;
+
+  @Column({ name: 'reorder_point', type: 'numeric', precision: 12, scale: 3, default: 5 })
+  reorderPoint: string;
 }

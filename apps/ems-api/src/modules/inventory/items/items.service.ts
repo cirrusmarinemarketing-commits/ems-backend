@@ -50,6 +50,8 @@ export type InventoryItemView = {
   unitAbbreviation: string | null;
   brandId: string;
   brandName: string | null;
+  isActive: boolean;
+  reorderPoint: string;
 };
 
 type RawRow = {
@@ -73,6 +75,8 @@ type RawRow = {
   unit_abbreviation: string | null;
   brand_id: string;
   brand_name: string | null;
+  is_active: boolean;
+  reorder_point: string;
 };
 
 @Injectable()
@@ -84,6 +88,14 @@ export class InventoryItemService {
     private readonly dataSource: DataSource,
   ) {}
 
+  // claude_prompt.txt ("v231 -- Inventory Item Activation and Reorder
+  // Point Implementation"): deliberately unfiltered by is_active --
+  // "Administrative item management must still allow users to view and
+  // reactivate inactive items... Do not globally filter inactive items
+  // from every query." This is the plain findAll()/findOne() path (the
+  // Parts admin page, and historical-record resolution); see
+  // fetchSearchRows() below for the one path that DOES exclude inactive
+  // items (the shared new-transaction part picker).
   private async fetchRows(id?: string): Promise<RawRow[]> {
     const where = id ? 'WHERE i.id = $1' : '';
     const params = id ? [id] : [];
@@ -96,7 +108,8 @@ export class InventoryItemService {
         i.company_id, comp.name AS company_name,
         i.category_id, cat.name AS category_name,
         i.unit_id, u.name AS unit_name, u.abbreviation AS unit_abbreviation,
-        i.brand_id, b.name AS brand_name
+        i.brand_id, b.name AS brand_name,
+        i.is_active, i.reorder_point::text AS reorder_point
       FROM inventory.items i
       LEFT JOIN inventory.item_categories cat ON cat.id = i.category_id
       LEFT JOIN core.companies comp ON comp.id = i.company_id
@@ -117,9 +130,24 @@ export class InventoryItemService {
   // authorized adding this. Search matches stock code, part code,
   // description, or brand name (the four fields Task 4 names), case-
   // insensitive, partial match.
+  //
+  // claude_prompt.txt ("v231 -- Inventory Item Activation and Reorder
+  // Point Implementation"): this is the ONE path that excludes inactive
+  // items -- confirmed, by reading usePartsSearch.ts's own comment
+  // ("Shared by Receiving/Requisition/Sale's part pickers"), that this
+  // exact paginated/searchable query is the shared backend for every
+  // new-transaction item picker in the app. The plain, unfiltered
+  // fetchRows() above (the admin Parts page, and historical-record
+  // resolution) is deliberately untouched -- "do not globally filter
+  // inactive items from every query."
   private async fetchSearchRows(search: string | undefined, page: number, limit: number): Promise<{ rows: RawRow[]; total: number }> {
-    const whereClause = search ? 'WHERE (i.description ILIKE $1 OR i.part_code ILIKE $1 OR i.stock_code ILIKE $1 OR b.name ILIKE $1)' : '';
-    const searchParam = search ? [`%${search}%`] : [];
+    const conditions = ['i.is_active = true'];
+    const searchParam: string[] = [];
+    if (search) {
+      searchParam.push(`%${search}%`);
+      conditions.push('(i.description ILIKE $1 OR i.part_code ILIKE $1 OR i.stock_code ILIKE $1 OR b.name ILIKE $1)');
+    }
+    const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
     const countRows: { count: string }[] = await this.dataSource.query(
       `
@@ -143,7 +171,8 @@ export class InventoryItemService {
         i.company_id, comp.name AS company_name,
         i.category_id, cat.name AS category_name,
         i.unit_id, u.name AS unit_name, u.abbreviation AS unit_abbreviation,
-        i.brand_id, b.name AS brand_name
+        i.brand_id, b.name AS brand_name,
+        i.is_active, i.reorder_point::text AS reorder_point
       FROM inventory.items i
       LEFT JOIN inventory.item_categories cat ON cat.id = i.category_id
       LEFT JOIN core.companies comp ON comp.id = i.company_id
@@ -182,6 +211,8 @@ export class InventoryItemService {
       unitAbbreviation: r.unit_abbreviation,
       brandId: r.brand_id,
       brandName: r.brand_name,
+      isActive: r.is_active,
+      reorderPoint: r.reorder_point,
     };
   }
 
@@ -224,6 +255,13 @@ export class InventoryItemService {
         returnPolicy: dto.returnPolicy,
         imagePath: dto.imagePath ?? null,
         createdBy: dto.createdBy,
+        // claude_prompt.txt ("v231 -- Inventory Item Activation and
+        // Reorder Point Implementation"): explicit application-level
+        // defaults (true / 5) when omitted, same as every other
+        // optional-with-a-default field on this DTO (e.g. imagePath
+        // above) -- not left to the DB column's own DEFAULT alone.
+        isActive: dto.isActive ?? true,
+        reorderPoint: (dto.reorderPoint ?? 5).toString(),
       });
       const saved = await this.inventoryItemRepository.save(item);
       return (await this.findOne(saved.id))!;
@@ -246,6 +284,16 @@ export class InventoryItemService {
           ...(dto.unitPrice !== undefined ? { unitPrice: dto.unitPrice.toString() } : {}),
           ...(dto.returnPolicy !== undefined ? { returnPolicy: dto.returnPolicy } : {}),
           ...(dto.imagePath !== undefined ? { imagePath: dto.imagePath } : {}),
+          // claude_prompt.txt ("v231 -- Inventory Item Activation and
+          // Reorder Point Implementation"): isActive=false deactivates,
+          // isActive=true reactivates -- this same conditional-spread
+          // pattern already means omitting the field leaves the
+          // existing value untouched, exactly as every other optional
+          // field on this DTO already behaves. No physical row deletion
+          // is ever involved here -- that remains remove()'s own,
+          // separate, unrelated path.
+          ...(dto.isActive !== undefined ? { isActive: dto.isActive } : {}),
+          ...(dto.reorderPoint !== undefined ? { reorderPoint: dto.reorderPoint.toString() } : {}),
           ...(dto.updatedBy !== undefined ? { updatedBy: dto.updatedBy } : {}),
         },
       );

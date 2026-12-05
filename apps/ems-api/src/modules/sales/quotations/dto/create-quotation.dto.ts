@@ -11,7 +11,10 @@ import {
   IsString,
   Max,
   Min,
+  Validate,
   ValidateNested,
+  ValidatorConstraint,
+  type ValidatorConstraintInterface,
 } from 'class-validator';
 import { IsUuidLike } from '../../../../common/is-uuid-like';
 
@@ -253,6 +256,10 @@ export class ExternalGroupPayloadDto {
 export class CtlRowStateDto {
   @IsOptional()
   @IsBoolean()
+  priceOverridden?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   included?: boolean;
 
   @IsOptional()
@@ -290,6 +297,22 @@ export class CtlRowStateDto {
   @IsOptional()
   @IsObject()
   staffCounts?: Record<string, number>;
+}
+
+@ValidatorConstraint({ name: 'isCtlPriceOverrideMarkerMap', async: false })
+class IsCtlPriceOverrideMarkerMap implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return true;
+    return Object.values(value as Record<string, unknown>).every((row) => {
+      if (row === null || typeof row !== 'object' || Array.isArray(row)) return true;
+      const marker = (row as Record<string, unknown>).priceOverridden;
+      return marker === undefined || typeof marker === 'boolean';
+    });
+  }
+
+  defaultMessage(): string {
+    return 'priceOverridden must be a boolean when provided';
+  }
 }
 
 export class QuotationTotalsPayloadDto {
@@ -392,6 +415,7 @@ export class CreateQuotationDto {
 
   @IsOptional()
   @IsObject()
+  @Validate(IsCtlPriceOverrideMarkerMap)
   ctlState?: Record<string, CtlRowStateDto>;
 
   @IsOptional()

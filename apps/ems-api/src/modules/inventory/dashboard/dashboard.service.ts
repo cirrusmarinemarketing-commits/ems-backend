@@ -36,6 +36,7 @@ export type DashboardMonthly = {
   }[];
   receivingCount: number;
   partBalances: { partId: string; description: string; stockCode: string; balance: string; reserved: string; available: string }[];
+  lowStockItems: { partId: string; description: string; stockCode: string; available: string; reorderPoint: string }[];
 };
 
 @Injectable()
@@ -119,6 +120,8 @@ export class DashboardService {
       ORDER BY i.description
     `);
 
+    const lowStockItems = await this.getLowStockItems();
+
     return {
       month: targetMonth,
       totalSales,
@@ -127,6 +130,48 @@ export class DashboardService {
       itemsIssuedNotReturned,
       receivingCount: Number(receivingCount),
       partBalances,
+      lowStockItems,
     };
+  }
+
+  // claude_prompt.txt ("v231 -- Inventory Item Activation and Reorder
+  // Point Implementation"): the first backend low-stock calculation in
+  // this codebase -- confirmed by searching the entire backend AND the
+  // Warehouse frontend for any existing "low stock"/hardcoded-5 logic
+  // before writing this; none exists anywhere, so there was nothing to
+  // "replace" in the literal sense, only to build for the first time,
+  // using reorderPoint from the start rather than a hardcoded literal.
+  // A current-state snapshot, same reasoning as partBalances above
+  // (not month-scoped -- "low stock" is about right now, not a
+  // historical month). `i.is_active = true` excludes inactive items
+  // from ever appearing here -- "inactive items must not generate new
+  // low-stock alerts." `<=`, not `<`, matches this task's own explicit
+  // "available-stock quantity is less than or equal to its
+  // reorderPoint" -- a reorder point of exactly 0 still participates
+  // correctly in the same comparison (available <= 0 is only true when
+  // available is itself 0 or negative, not a special case). Available
+  // stock itself (COALESCE(b.available, 0), already net of active
+  // reservations via part_balances_available) is completely unchanged
+  // -- "do not change the meaning of available stock as part of this
+  // task."
+  //
+  // claude_prompt.txt ("v235 -- Low-Stock Email Alerts Implementation"):
+  // extracted out of getMonthly() into its own public method, byte-for-
+  // byte the same query, so LowStockAlertsService can reuse this exact
+  // calculation ("Use the existing query... Do not independently
+  // redefine the low-stock calculation") instead of duplicating it.
+  // getMonthly() itself now calls this method rather than inlining the
+  // query -- no behavioral change to the dashboard response.
+  async getLowStockItems(): Promise<DashboardMonthly['lowStockItems']> {
+    return this.dataSource.query(`
+      SELECT
+        i.id AS "partId", i.description, i.stock_code AS "stockCode",
+        COALESCE(b.available, 0)::text AS available,
+        i.reorder_point::text AS "reorderPoint"
+      FROM inventory.items i
+      LEFT JOIN inventory.part_balances_available b ON b.part_id = i.id
+      WHERE i.is_active = true AND COALESCE(b.available, 0) <= i.reorder_point
+      ORDER BY i.description
+    `);
   }
 }

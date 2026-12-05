@@ -1,4 +1,4 @@
-import { IsEnum, IsNumber, IsOptional, IsString, Matches, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsNumber, IsOptional, IsString, Matches, Min } from 'class-validator';
 import { IsUuidLike } from '../../../../common/is-uuid-like';
 import { ReturnPolicy } from '../entities/inventory-item.entity';
 
@@ -47,6 +47,23 @@ export class CreateInventoryItemDto {
   @IsOptional()
   @IsString()
   imagePath?: string;
+
+  // claude_prompt.txt ("v231 -- Inventory Item Activation and Reorder
+  // Point Implementation"): both optional on create, defaulting to
+  // true/5 when omitted (the service, not the DTO, applies the default --
+  // see items.service.ts's own create()) -- preserving every existing
+  // caller that never sends these two fields. Same @IsNumber() convention
+  // as unitPrice above, not @Type(() => Number): a JSON body's numeric
+  // literal already deserializes as a JS number, and this DTO's sibling
+  // numeric field has never needed a transform either.
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  reorderPoint?: number;
 
   @IsUuidLike()
   createdBy: string;

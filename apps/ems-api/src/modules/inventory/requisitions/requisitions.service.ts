@@ -1,10 +1,11 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { InventoryItem } from '../items/entities/inventory-item.entity';
 import { Requisition, RequisitionStatus } from './entities/requisition.entity';
 import { RequisitionLine } from './entities/requisition-line.entity';
 import { CreateRequisitionDto } from './dto/create-requisition.dto';
+import { UpdateRequisitionDto } from './dto/update-requisition.dto';
 import { rethrowDbError } from '../../../common/db-error.util';
 import { RequestExpiryService } from '../request-expiry/request-expiry.service';
 import { attachUserNames } from '../../../common/attach-user-name.util';
@@ -53,6 +54,19 @@ export class RequisitionsService {
             requestedBy,
             status: RequisitionStatus.PENDING,
             evidenceImagePath: dto.evidenceImagePath ?? null,
+            // claude_prompt.txt ("v232 -- Inventory Requisition Expected
+            // Return Date"): optional, same conditional-default pattern
+            // as evidenceImagePath immediately above -- omitted/null
+            // leaves every existing caller's behavior unchanged.
+            expectedReturnDate: dto.expectedReturnDate ?? null,
+            // claude_prompt.txt ("EMS Backend -- v232 Inventory Fields
+            // Implementation (Phase 1)"): same conditional-default
+            // pattern as expectedReturnDate immediately above --
+            // omitted/null leaves every existing caller's behavior
+            // unchanged. requestedBy (above) is the only identity field
+            // on this entity and is never set from dto.
+            borrowerName: dto.borrowerName ?? null,
+            note: dto.note ?? null,
           }),
         );
 
@@ -60,6 +74,19 @@ export class RequisitionsService {
         for (const lineDto of dto.lines) {
           const part = await itemsRepo.findOne({ where: { id: lineDto.partId } });
           if (!part) throw new NotFoundException(`Part ${lineDto.partId} not found`);
+          // claude_prompt.txt ("v232 -- Phase 1 Verification + Phase 2
+          // Backend Workflow Implementation"), Part 2.4: "Enforce
+          // availability rules on the backend, not merely in the
+          // frontend... deactivated inventory must not be allocated
+          // through normal workflows." inventory.items.is_active
+          // already existed (1796183000000) but was never enforced
+          // anywhere in this codebase before this round -- confirmed by
+          // reading this exact method before this change.
+          if (!part.isActive) {
+            throw new BadRequestException(`Part ${lineDto.partId} is deactivated and cannot be issued`, {
+              errorCode: 'PART_INACTIVE',
+            });
+          }
 
           lines.push(
             await linesRepo.save(
@@ -111,6 +138,53 @@ export class RequisitionsService {
     await this.attachNames([requisition]);
     const lines = await this.dataSource.getRepository(RequisitionLine).find({ where: { requisitionId: id } });
     return { ...requisition, lines };
+  }
+
+  // claude_prompt.txt ("v232 -- Inventory Requisition Expected Return
+  // Date"): the workflow had no generic update endpoint before this
+  // round -- scoped narrowly to the one field this task asks to make
+  // updatable, not a general-purpose edit. Allowed on a requisition of
+  // any status (setting/correcting an expected return date is metadata,
+  // not a lifecycle transition, and this task does not ask for a status
+  // restriction here); omitting the field leaves the existing value
+  // untouched, same conditional-spread convention items.service.ts's
+  // own update() already uses.
+  //
+  // claude_prompt.txt ("v232-R1 -- Requisition PATCH Authorization
+  // Audit"): confirmed this method enforced no ownership check at all --
+  // requisitions.create is a flat permission bit, not scoped to "your
+  // own requisitions," so any caller holding it could update any other
+  // user's requisition.
+  // claude_prompt.txt ("v232-R2 -- Fix Requisition PATCH Ownership
+  // Authorization"): fixed here, not in the controller/guard layer --
+  // ownership is a property of this specific requisition row, which only
+  // becomes known after loading it, the same reasoning
+  // stock-adjustments.service.ts's own assertNotSelfApproval() already
+  // follows for its own creator-vs-reviewer check. Checked immediately
+  // after the existence check and strictly before the conditional UPDATE
+  // below, so a non-owner's request mutates nothing -- not even the
+  // no-op "nothing to update" path. Applies to every role uniformly,
+  // including Admin and Owner -- "do not add administrative overrides"
+  // is this task's own explicit instruction, so there is deliberately no
+  // bypass for any permission or role here.
+  async updateRequisition(id: string, dto: UpdateRequisitionDto, userId: string): Promise<Requisition & { lines: RequisitionLine[] }> {
+    const repo = this.dataSource.getRepository(Requisition);
+    const existing = await repo.findOne({ where: { id } });
+    if (!existing) throw new NotFoundException(`Requisition ${id} not found`);
+    if (existing.requestedBy !== userId) {
+      throw new ForbiddenException('You can only update your own requisition', { errorCode: 'REQUISITION_NOT_OWNER' });
+    }
+    // Only one field is currently updatable through this endpoint, so an
+    // entirely-omitted body (nothing to change) must skip the UPDATE
+    // outright -- TypeORM's query builder rejects an empty SET clause.
+    if (dto.expectedReturnDate !== undefined) {
+      try {
+        await repo.update({ id }, { expectedReturnDate: dto.expectedReturnDate });
+      } catch (error) {
+        rethrowDbError(error);
+      }
+    }
+    return this.findOne(id);
   }
 
   // claude_prompt.txt ("Round 4: Approval routes"): now wired to

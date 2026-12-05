@@ -1,4 +1,4 @@
-import { Controller, ForbiddenException, Get, NotFoundException, Param, UseGuards } from '@nestjs/common';
+import { Controller, ForbiddenException, Get, NotFoundException, Param, Patch, UseGuards } from '@nestjs/common';
 import { NotificationService } from './notifications.service';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '../../auth/guards/permission.guard';
@@ -32,5 +32,27 @@ export class NotificationController {
       throw new ForbiddenException('You can only view your own notifications');
     }
     return record;
+  }
+
+  // claude_prompt.txt ("v234 -- Implement Notification Read API"):
+  // reuses overview.read -- this domain has no separate write
+  // permission at all (every sibling controller under overview/ --
+  // activity-feed, calendar, dashboard, reminders -- gates everything on
+  // overview.read too), so introducing a new permission code here would
+  // be unrelated infrastructure beyond this task's own scope. Ownership
+  // is enforced in NotificationService.markAllAsRead()/markAsRead(), not
+  // only here.
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('overview.read')
+  @Patch('read-all')
+  markAllAsRead(@CurrentUser() user: User) {
+    return this.service.markAllAsRead(user.id);
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('overview.read')
+  @Patch(':id/read')
+  markAsRead(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.service.markAsRead(id, user.id);
   }
 }

@@ -10,5 +10,10 @@ import { RequestExpiryModule } from '../request-expiry/request-expiry.module';
   imports: [TypeOrmModule.forFeature([User]), AuthModule, RequestExpiryModule],
   controllers: [DashboardController],
   providers: [DashboardService],
+  // claude_prompt.txt ("v235 -- Low-Stock Email Alerts Implementation"):
+  // exported so LowStockAlertsModule can inject the existing
+  // DashboardService and reuse its getLowStockItems() rather than
+  // redefining the low-stock calculation.
+  exports: [DashboardService],
 })
 export class DashboardModule {}

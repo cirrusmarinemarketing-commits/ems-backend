@@ -46,6 +46,17 @@ export class SalesService {
             vesselName: dto.vesselName ?? null,
             status: SaleStatus.PENDING,
             evidenceImagePath: dto.evidenceImagePath ?? null,
+            // claude_prompt.txt ("EMS Backend -- v232 Inventory Fields
+            // Implementation (Phase 1)"): same conditional-default
+            // pattern as vesselName/evidenceImagePath immediately above.
+            // note is read from dto.note only -- never from dto.vesselName
+            // or vice versa, per that task's explicit independence
+            // requirement.
+            customerPhone: dto.customerPhone ?? null,
+            customerTaxId: dto.customerTaxId ?? null,
+            customerAddress: dto.customerAddress ?? null,
+            paymentMethod: dto.paymentMethod ?? null,
+            note: dto.note ?? null,
           }),
         );
 
@@ -53,6 +64,16 @@ export class SalesService {
         for (const lineDto of dto.lines) {
           const part = await itemsRepo.findOne({ where: { id: lineDto.partId } });
           if (!part) throw new NotFoundException(`Part ${lineDto.partId} not found`);
+          // claude_prompt.txt ("v232 -- Phase 1 Verification + Phase 2
+          // Backend Workflow Implementation"), Part 2.4: same
+          // enforcement and reasoning as requisitions.service.ts's own
+          // createRequisition() -- inventory.items.is_active was never
+          // enforced in this issue path before this round either.
+          if (!part.isActive) {
+            throw new BadRequestException(`Part ${lineDto.partId} is deactivated and cannot be issued`, {
+              errorCode: 'PART_INACTIVE',
+            });
+          }
 
           // claude_prompt.txt (Round 1): "original price (from master at
           // that time) and sold price (equal if not changed)."

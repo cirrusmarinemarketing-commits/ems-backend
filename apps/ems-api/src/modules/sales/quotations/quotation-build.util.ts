@@ -37,6 +37,7 @@ export type CtlItemRow = {
   cost: number;
   price: number;
   total: number;
+  priceOverridden?: boolean;
   note?: unknown;
   days?: unknown;
   technicians?: unknown;
@@ -54,6 +55,7 @@ export function buildCtlItems(dto: CreateQuotationDto): CtlItemRow[] {
       cost: Number(row.cost ?? row.price) || 0,
       price: Number(row.price) || 0,
       total: Number(row.total ?? row.price) || 0,
+      priceOverridden: typeof row.priceOverridden === 'boolean' ? row.priceOverridden : undefined,
       note: row.note,
       days: row.days,
       technicians: row.technicians,
@@ -70,6 +72,7 @@ export function buildCtlItems(dto: CreateQuotationDto): CtlItemRow[] {
     cost: Number(c.cost) || 0,
     price: Number(c.price) || 0,
     total: Number(c.total ?? c.price) || 0,
+    priceOverridden: c.priceOverridden === true ? true : c.priceOverridden === false ? false : undefined,
     note: c.note,
     days: c.days,
     technicians: c.technicians,

@@ -49,4 +49,21 @@ export class Return {
 
   @Column({ name: 'expires_at', type: 'timestamptz' })
   expiresAt: Date;
+
+  // claude_prompt.txt ("EMS Backend -- v232 Inventory Fields
+  // Implementation (Phase 1)"): maps to
+  // 1796186000000-InventoryDocumentFieldsV232. Plain descriptive fields,
+  // unrelated to returnedBy (above), which remains the only JWT-derived
+  // identity column on this entity. actualReturnDate is `date`, not
+  // `timestamptz` -- a calendar date, matching this project's own
+  // established convention (see requisition.entity.ts's
+  // expectedReturnDate).
+  @Column({ name: 'returner_name', type: 'text', nullable: true })
+  returnerName: string | null;
+
+  @Column({ name: 'actual_return_date', type: 'date', nullable: true })
+  actualReturnDate: string | null;
+
+  @Column({ name: 'note', type: 'text', nullable: true })
+  note: string | null;
 }

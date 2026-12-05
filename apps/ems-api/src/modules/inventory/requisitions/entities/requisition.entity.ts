@@ -54,4 +54,24 @@ export class Requisition {
 
   @Column({ name: 'expires_at', type: 'timestamptz' })
   expiresAt: Date;
+
+  // claude_prompt.txt ("v232 -- Inventory Requisition Expected Return
+  // Date"): a plain calendar date, matching this project's own
+  // established convention for date-only fields (date, not timestamptz)
+  // -- see 1796184000000-RequisitionExpectedReturnDate.ts. Optional:
+  // every existing requisition, and every caller that never sends it,
+  // is unaffected.
+  @Column({ name: 'expected_return_date', type: 'date', nullable: true })
+  expectedReturnDate: string | null;
+
+  // claude_prompt.txt ("EMS Backend -- v232 Inventory Fields
+  // Implementation (Phase 1)"): maps to
+  // 1796186000000-InventoryDocumentFieldsV232. Plain descriptive fields,
+  // unrelated to requestedBy (above), which remains the only
+  // JWT-derived identity column on this entity.
+  @Column({ name: 'borrower_name', type: 'text', nullable: true })
+  borrowerName: string | null;
+
+  @Column({ name: 'note', type: 'text', nullable: true })
+  note: string | null;
 }

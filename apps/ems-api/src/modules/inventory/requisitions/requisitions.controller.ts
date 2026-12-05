@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { RequisitionsService } from './requisitions.service';
 import { CreateRequisitionDto } from './dto/create-requisition.dto';
+import { UpdateRequisitionDto } from './dto/update-requisition.dto';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '../../auth/guards/permission.guard';
 import { RequirePermission } from '../../auth/decorators/require-permission.decorator';
@@ -43,6 +44,31 @@ export class RequisitionsController {
   @Get(':id')
   findOne(@Param('id') id: string) {
     return this.service.findOne(id);
+  }
+
+  // claude_prompt.txt ("v232 -- Inventory Requisition Expected Return
+  // Date"): the only updatable field this task asks for, so this route
+  // reuses requisitions.create (the permission a requisition's own
+  // requester already holds) rather than introducing a brand new
+  // requisitions.update permission code and its own role grants -- that
+  // would be new permission infrastructure beyond this task's "do not
+  // perform unrelated refactoring" / "do not expand the task beyond this
+  // scope."
+  //
+  // claude_prompt.txt ("v232-R1 -- Requisition PATCH Authorization
+  // Audit"): confirmed this route previously enforced no ownership check
+  // at all -- the permission guard above only verifies the caller holds
+  // requisitions.create, never whose requisition is being targeted.
+  // claude_prompt.txt ("v232-R2 -- Fix Requisition PATCH Ownership
+  // Authorization"): fixed by passing the authenticated caller through,
+  // same @CurrentUser() convention create()/approve()/reject() already
+  // use on this same controller, so the service can compare it against
+  // the requisition's own requestedBy before mutating anything.
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('requisitions.create')
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateRequisitionDto, @CurrentUser() user: User) {
+    return this.service.updateRequisition(id, dto, user.id);
   }
 
   @UseGuards(JwtAuthGuard)

@@ -36,6 +36,33 @@ export class CreateSaleDto {
   @IsString()
   evidenceImagePath?: string;
 
+  // claude_prompt.txt ("EMS Backend -- v232 Inventory Fields
+  // Implementation (Phase 1)"): optional, same pattern as vesselName/
+  // evidenceImagePath above. note is deliberately independent of
+  // vesselName -- a separate column, never read from or written into
+  // the other; "Preserve existing vesselName behavior... Ensure the new
+  // note field is independent of vesselName" is this task's own
+  // explicit requirement.
+  @IsOptional()
+  @IsString()
+  customerPhone?: string;
+
+  @IsOptional()
+  @IsString()
+  customerTaxId?: string;
+
+  @IsOptional()
+  @IsString()
+  customerAddress?: string;
+
+  @IsOptional()
+  @IsString()
+  paymentMethod?: string;
+
+  @IsOptional()
+  @IsString()
+  note?: string;
+
   @IsArray()
   @ArrayMinSize(1)
   @ValidateNested({ each: true })

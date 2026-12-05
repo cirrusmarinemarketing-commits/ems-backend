@@ -21,6 +21,21 @@ function makeContext(authorizationHeader: string | undefined) {
   } as unknown as Parameters<JwtAuthGuard['canActivate']>[0] & { __request: typeof request };
 }
 
+// claude_prompt.txt ("v231-R1 -- Migration Rollback Safety and Backend
+// Regression Failure Investigation"), Objective 2: isActive/
+// sessionsInvalidatedAt were moved from User onto a separate UserAccount
+// entity (see user-account.entity.ts's own comment), and the real guard
+// was updated to fetch them via `this.userRepository.manager
+// .getRepository(UserAccount)` -- but this fake `userRepository` was
+// never updated to expose a `.manager` at all, so every test below threw
+// "Cannot read properties of undefined (reading 'getRepository')" (or,
+// for the one test whose assertion only checked the rejection type, not
+// its cause, surfaced instead as an `actual: false` on the wrong check).
+// Confirmed pre-existing and unrelated to v231: this guard, entity, and
+// spec file are untouched by anything v231 changed. Fixed narrowly, by
+// deriving the fake UserAccount row from the same opts.findUser result
+// every existing test call site already supplies -- no test() body
+// below needed to change.
 function makeGuard(opts: {
   verify?: (token: string) => Promise<{ sub: string; iat?: number }>;
   findUser?: (id: string) => Promise<{ id: string; isActive: boolean; sessionsInvalidatedAt: Date | null } | null>;
@@ -28,8 +43,20 @@ function makeGuard(opts: {
   const jwtService = {
     verifyAsync: opts.verify ?? (async () => { throw new Error('invalid'); }),
   } as unknown as ConstructorParameters<typeof JwtAuthGuard>[0];
+  let lastFoundUser: { id: string; isActive: boolean; sessionsInvalidatedAt: Date | null } | null = null;
   const userRepository = {
-    findOne: async ({ where }: { where: { id: string } }) => (opts.findUser ? opts.findUser(where.id) : null),
+    findOne: async ({ where }: { where: { id: string } }) => {
+      lastFoundUser = opts.findUser ? await opts.findUser(where.id) : null;
+      return lastFoundUser;
+    },
+    manager: {
+      getRepository: () => ({
+        findOne: async () =>
+          lastFoundUser
+            ? { userId: lastFoundUser.id, isActive: lastFoundUser.isActive, sessionsInvalidatedAt: lastFoundUser.sessionsInvalidatedAt }
+            : null,
+      }),
+    },
   } as unknown as ConstructorParameters<typeof JwtAuthGuard>[1];
   return new JwtAuthGuard(jwtService, userRepository);
 }
