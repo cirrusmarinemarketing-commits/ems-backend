@@ -55,4 +55,24 @@ export class Sale {
 
   @Column({ name: 'expires_at', type: 'timestamptz' })
   expiresAt: Date;
+
+  // claude_prompt.txt ("EMS Backend -- v232 Inventory Fields
+  // Implementation (Phase 1)"): maps to
+  // 1796186000000-InventoryDocumentFieldsV232. note is a separate
+  // column from vesselName (above) -- deliberately independent, per
+  // that task's own explicit requirement not to map note to vesselName.
+  @Column({ name: 'customer_phone', type: 'text', nullable: true })
+  customerPhone: string | null;
+
+  @Column({ name: 'customer_tax_id', type: 'text', nullable: true })
+  customerTaxId: string | null;
+
+  @Column({ name: 'customer_address', type: 'text', nullable: true })
+  customerAddress: string | null;
+
+  @Column({ name: 'payment_method', type: 'text', nullable: true })
+  paymentMethod: string | null;
+
+  @Column({ name: 'note', type: 'text', nullable: true })
+  note: string | null;
 }

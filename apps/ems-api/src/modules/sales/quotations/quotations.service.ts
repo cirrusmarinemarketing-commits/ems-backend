@@ -7,6 +7,11 @@ import { UpdateQuotationDto } from './dto/update-quotation.dto';
 import { rethrowDbError } from '../../../common/db-error.util';
 import { generateQuotationNumber } from './quotation-number.util';
 import { addOneMonth, bangkokToday, computeQuotationFields, isUuidLike } from './quotation-build.util';
+import {
+  hasPricedCtlCostInPayload,
+  hasQuotationPart,
+  PART_OR_LABOUR_REQUIRED_ERROR,
+} from './quotation-validation.util';
 import { PermissionsService } from '../../auth/permissions.service';
 
 @Injectable()
@@ -18,6 +23,12 @@ export class QuotationService {
     private readonly dataSource: DataSource,
     private readonly permissionsService: PermissionsService,
   ) { }
+
+  private assertQuotationHasPartOrLabour(hasPart: boolean, hasLabour: boolean): void {
+    if (!hasPart && !hasLabour) {
+      throw new BadRequestException({ error: PART_OR_LABOUR_REQUIRED_ERROR });
+    }
+  }
 
   // claude_prompt.txt ("Link Quotations to Vessel + Project-of-that-Vessel"):
   // shared by create()/replace()/update() -- every write path where vesselId
@@ -225,6 +236,8 @@ export class QuotationService {
       discountAmount,
       total,
     } = computeQuotationFields(dto);
+
+    this.assertQuotationHasPartOrLabour(hasQuotationPart(dto), hasPricedCtlCostInPayload(dto));
 
     // Implement -- Quotation Permissions & Accepted Immutability: always
     // 'draft', never read from the client. `CreateQuotationDto` no longer
@@ -535,6 +548,8 @@ export class QuotationService {
       await this.permissionsService.assertPermission(userId, 'sales.read');
       await this.validateVesselProjectPair(queryRunner, dto.vesselId, dto.projectId);
 
+      this.assertQuotationHasPartOrLabour(hasQuotationPart(dto), hasPricedCtlCostInPayload(dto));
+
       await queryRunner.query(
         `UPDATE sales.quotations SET
    company_id = $2,
@@ -749,6 +764,7 @@ export class QuotationService {
         }
         await this.permissionsService.assertPermission(userId, 'sales.read');
         await this.validateVesselProjectPair(manager, dto.vesselId, dto.projectId);
+
         await manager.getRepository(Quotation).update({ id }, {
           ...dto,
           ...(dto.customerName !== undefined ? { customerName: dto.customerName.trim() } : {}),

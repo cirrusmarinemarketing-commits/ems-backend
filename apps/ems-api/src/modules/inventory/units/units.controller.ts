@@ -15,8 +15,7 @@ const UUID_PARAM = ':id';
 export class UnitController {
   constructor(private readonly service: UnitService) {}
 
-  @UseGuards(JwtAuthGuard, PermissionGuard)
-  @RequirePermission('inventory.read')
+  @UseGuards(JwtAuthGuard)
   @Get()
   findAll() {
     return this.service.findAll();

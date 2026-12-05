@@ -214,6 +214,16 @@ export class StockAdjustmentsService {
   // already made": "the balance minus what is already reserved"), not
   // the raw unreserved lot balance. Scoped to this module, not added to
   // item-lots -- only this round's new create form needs it.
+  //
+  // claude_prompt.txt ("v231 -- Inventory Item Activation and Reorder
+  // Point Implementation"): this is this controller's own new-transaction
+  // item picker (backing the Create Stock Adjustment form) -- excluded
+  // inactive items for the same reason items.service.ts's
+  // fetchSearchRows() does, a data-selection filter only, not an
+  // authorization or lifecycle change ("do not change the existing Stock
+  // Adjustment authorization or lifecycle behavior" is unaffected: this
+  // touches only which rows this one SELECT returns, nothing about
+  // create/approve/reject permission checks or the self-approval guard).
   async searchLotLines(
     query: LotLinesSearchQueryDto,
   ): Promise<{ data: LotLineSearchRow[]; pagination: { page: number; limit: number; total: number; totalPages: number } }> {
@@ -221,8 +231,13 @@ export class StockAdjustmentsService {
     const limit = query.limit ?? 20;
     const search = query.search;
 
-    const whereClause = search ? `WHERE (i.stock_code ILIKE $1 OR i.description ILIKE $1 OR l.lot_no ILIKE $1)` : '';
-    const searchParam = search ? [`%${search}%`] : [];
+    const conditions = ['i.is_active = true'];
+    const searchParam: string[] = [];
+    if (search) {
+      searchParam.push(`%${search}%`);
+      conditions.push('(i.stock_code ILIKE $1 OR i.description ILIKE $1 OR l.lot_no ILIKE $1)');
+    }
+    const whereClause = `WHERE ${conditions.join(' AND ')}`;
 
     const countRows: { count: string }[] = await this.dataSource.query(
       `

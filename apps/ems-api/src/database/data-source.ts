@@ -39,7 +39,37 @@ const common = {
     join(__dirname, '..', '**', '*.entity.{ts,js}'),
     join(__dirname, '..', '..', '..', '..', 'libs', '**', '*.entity.{ts,js}'),
   ],
-  migrations: [join(__dirname, 'migrations', '*.{ts,js}')],
+  // claude_prompt.txt ("v235-R5 -- TypeORM Migration CLI Isolation Fix"):
+  // R3 reproduced a HIGH-severity hazard -- the previous glob,
+  // `'*.{ts,js}'`, also matched the two `*.integration.spec.ts` files
+  // that live directly inside this same `migrations/` directory
+  // (`low-stock-alerts-module.integration.spec.ts`,
+  // `inventory-item-activation-reorder-point-rollback.integration.spec.ts`).
+  // ts-node/node import every file a glob matches to discover
+  // MigrationInterface classes, so simply running `npm run
+  // migration:run`/`migration:revert` also imported those two spec
+  // files, auto-executing their `node:test` suites as a side effect --
+  // one of which re-creates this feature's tables directly via SQL at
+  // its own end (for its own test-isolation purposes, never anticipating
+  // being auto-triggered by the CLI), leaving `schema_migrations` and
+  // the physical schema disagreeing after a real `migration:revert`.
+  //
+  // Fix: match on `[0-9]*` instead of `*` -- every real migration file
+  // in this project is named `<unix-ms-timestamp>-DescriptiveName.ts`
+  // (digit-prefixed; confirmed by listing the entire directory), while
+  // both spec files above, and any future non-migration file placed
+  // here, are not. This is a positive match on the one invariant that
+  // is actually true of every real migration filename, rather than an
+  // enumeration of every possible non-migration filename pattern (an
+  // equivalent `!(*.spec).{ts,js}` extglob exclusion would also work
+  // but depends on the underlying glob engine's extglob support; a
+  // plain `[...]` character class is supported identically everywhere).
+  // It is written once, as `.{ts,js}`, so it applies unchanged to both
+  // `ts-node` development execution (this file's own `.ts` source) and
+  // any future compiled `.js` execution from `dist/` -- a real migration
+  // file's digit-prefixed name is preserved verbatim by `tsc`
+  // compilation, so the same pattern matches correctly in both modes.
+  migrations: [join(__dirname, 'migrations', '[0-9]*.{ts,js}')],
   migrationsTableName: 'schema_migrations',
 };
 

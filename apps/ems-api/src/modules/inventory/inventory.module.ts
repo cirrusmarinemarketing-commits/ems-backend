@@ -15,6 +15,8 @@ import { RequestExpiryModule } from './request-expiry/request-expiry.module';
 import { InventoryUploadsModule } from './uploads/uploads.module';
 import { SupplierLookupModule } from './supplier-lookup/supplier-lookup.module';
 import { StockAdjustmentsModule } from './stock-adjustments/stock-adjustments.module';
+import { LowStockAlertsModule } from './low-stock-alerts/low-stock-alerts.module';
+import { DamagedItemsModule } from './damaged-items/damaged-items.module';
 
 // claude_prompt.txt ("Round 2: Backend for the new Cirrus inventory
 // design"), Step 2: BorrowingModule, StockOperationsModule,
@@ -67,6 +69,19 @@ import { StockAdjustmentsModule } from './stock-adjustments/stock-adjustments.mo
     InventoryUploadsModule,
     SupplierLookupModule,
     StockAdjustmentsModule,
+    // claude_prompt.txt ("v235 -- Low-Stock Email Alerts Implementation"):
+    // new module, same sibling-of-DashboardModule placement as every
+    // other self-contained Inventory feature registered here.
+    LowStockAlertsModule,
+    // claude_prompt.txt ("v232 -- Phase 1 Verification + Phase 2 Backend
+    // Workflow Implementation"): same sibling-module placement as
+    // LowStockAlertsModule immediately above -- another self-contained
+    // new feature, not folded into ReturnsModule despite being an
+    // extension of the returns workflow (its own controller routes,
+    // entities, and permission warranted a dedicated module, same
+    // reasoning that gave low-stock-alerts its own module rather than
+    // folding it into StockBalancesModule).
+    DamagedItemsModule,
   ],
 })
 export class InventoryModule {}

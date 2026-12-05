@@ -1,4 +1,4 @@
-import { IsEnum, IsNumber, IsOptional, IsString, Matches, Min } from 'class-validator';
+import { IsBoolean, IsEnum, IsNumber, IsOptional, IsString, Matches, Min } from 'class-validator';
 import { IsUuidLike } from '../../../../common/is-uuid-like';
 import { ReturnPolicy } from '../entities/inventory-item.entity';
 
@@ -49,6 +49,21 @@ export class UpdateInventoryItemDto {
   @IsOptional()
   @IsString()
   imagePath?: string;
+
+  // claude_prompt.txt ("v231 -- Inventory Item Activation and Reorder
+  // Point Implementation"): isActive=false is how an item is
+  // deactivated, isActive=true reactivates it -- always through this
+  // same PATCH, same inventory.update permission, never a physical
+  // delete (that stays remove()'s own, separate, unrelated hard-delete
+  // path).
+  @IsOptional()
+  @IsBoolean()
+  isActive?: boolean;
+
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  reorderPoint?: number;
 
   @IsOptional()
   @IsUuidLike()

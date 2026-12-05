@@ -111,7 +111,10 @@ test('updateStatus: invalid target status is still rejected before any permissio
 // update() (header PATCH) -- immutability check, added v185; re-worked for
 // v186's Draft-vs-Revision authorization split (claude_prompt.txt, "v186
 // -- Quotation Authorization & Editing Workflow Refactor").
-function makeUpdateService(opts: { currentStatus?: string; throwsFor?: string }) {
+function makeUpdateService(opts: {
+  currentStatus?: string;
+  throwsFor?: string;
+}) {
   const repoUpdateCalls: { criteria: unknown; patch: unknown }[] = [];
   const fakeLineRepo = {
     update: async (criteria: unknown, patch: unknown) => {
@@ -177,6 +180,12 @@ test('update(): a draft quotation can still be edited (regression), authorized v
   assert.deepEqual(spy.calls, [{ userId: 'u1', code: 'sales.read' }]);
 });
 
+test('update() (PATCH): header edits succeed when a quotation has neither Parts nor priced CTL costs', async () => {
+  const { service, repoUpdateCalls } = makeUpdateService({ currentStatus: 'draft' });
+  await service.update('q1', { notes: 'ok' } as never, 'u1');
+  assert.equal(repoUpdateCalls.length, 1);
+});
+
 // v186, "User with sales.read but without sales.update can edit an
 // accessible Draft" / "User without sales.revise can edit an accessible
 // Draft": Draft editing never asks for either sales.update or
@@ -231,6 +240,7 @@ const MINIMAL_REPLACE_DTO = {
   quotationDate: '2026-11-14',
   clientId: '11111111-1111-1111-1111-111111111111',
   companyId: '22222222-2222-2222-2222-222222222222',
+  items: [{ qty: 1 }],
 } as never;
 
 test('replace(): rejects a full edit-in-place save on an accepted quotation', async () => {
@@ -266,6 +276,36 @@ test('replace(): a draft quotation can still be fully edited, authorized via sal
   assert.deepEqual(spy.calls, [{ userId: 'u1', code: 'sales.read' }]);
 });
 
+test('replace(): accepts priced CTL Labour when there are no Parts', async () => {
+  const { service } = makeReplaceService({ currentStatus: 'draft' });
+  const result = await service.replace('q1', {
+    customerName: 'Acme',
+    quotationDate: '2026-11-14',
+    companyId: '22222222-2222-2222-2222-222222222222',
+    items: [],
+    ctlState: { labour: { included: true, price: 10 } },
+  } as never, 'u1');
+  assert.equal(result.status, 'draft');
+});
+
+test('replace(): rejects neither Parts nor priced CTL Labour before writing the quotation', async () => {
+  const { service, queries } = makeReplaceService({ currentStatus: 'draft' });
+  await assert.rejects(
+    () => service.replace('q1', {
+      customerName: 'Acme',
+      quotationDate: '2026-11-14',
+      clientId: '11111111-1111-1111-1111-111111111111',
+      companyId: '22222222-2222-2222-2222-222222222222',
+      items: [],
+      externalGroups: [{ sourceName: 'Supplier', installationIncluded: true, parts: [] }],
+      ctlState: {},
+      ctlItems: [],
+    } as never, 'u1'),
+    BadRequestException,
+  );
+  assert.equal(queries.some((query) => query.sql.includes('UPDATE sales.quotations SET')), false);
+});
+
 test('replace(): persists a standalone customer name when no client is linked', async () => {
   const { service, queries } = makeReplaceService({ currentStatus: 'draft' });
   await service.replace('q1', {
@@ -273,6 +313,7 @@ test('replace(): persists a standalone customer name when no client is linked', 
     quotationDate: '2026-11-14',
     companyId: '22222222-2222-2222-2222-222222222222',
     clientId: undefined,
+    items: [{ qty: 1 }],
   } as never, 'u1');
   const updateCall = queries.find((q) => q.sql.includes('UPDATE sales.quotations SET'));
   assert.ok(updateCall?.sql.includes('customer_name = $4'));
@@ -300,6 +341,7 @@ function makeRevisionService(opts: {
   groups?: Record<string, unknown>[];
   parts?: Record<string, unknown>[];
   lines?: Record<string, unknown>[];
+  ctlItems?: unknown[];
 }) {
   const inserted: { sql: string; params: unknown[] }[] = [];
   const source = opts.sourceStatus === undefined
@@ -328,7 +370,7 @@ function makeRevisionService(opts: {
       ctl_total: '0.00',
       discount_amount: '0.00',
       total: '100.00',
-      ctl_items: [],
+      ctl_items: opts.ctlItems ?? [],
     };
 
   const queryRunner = {
@@ -367,7 +409,7 @@ function makeRevisionService(opts: {
         return [{ id: `new-part-${inserted.length}` }];
       }
       if (sql.includes('FROM sales.quotation_lines WHERE quotation_id')) {
-        return opts.lines ?? [];
+        return opts.lines ?? [{ line_type: 'stock', quantity: 1 }];
       }
       if (sql.includes('INSERT INTO sales.quotation_lines')) {
         return [];
@@ -415,6 +457,41 @@ test('createRevision(): a Draft source is rejected (Drafts are edited directly, 
   const { service, inserted } = makeRevisionService({ sourceStatus: 'draft' });
   await assert.rejects(() => service.createRevision('src-1', 'u1'), BadRequestException);
   assert.deepEqual(inserted, []);
+});
+
+test('createRevision(): succeeds for a source with neither Parts nor priced CTL cost', async () => {
+  const { service, inserted } = makeRevisionService({ sourceStatus: 'sent', lines: [] });
+  await service.createRevision('src-1', 'u1');
+  assert.equal(inserted.length, 1);
+});
+
+test('createRevision(): accepts a source with a priced CTL cost and no Part lines', async () => {
+  const { service, inserted } = makeRevisionService({
+    sourceStatus: 'sent',
+    lines: [],
+    ctlItems: [{ key: 'gasoline', included: true, price: 10 }],
+  });
+  await service.createRevision('src-1', 'u1');
+  assert.equal(inserted.length, 1);
+});
+
+test('createRevision(): copies an overridden CTL price marker', async () => {
+  const ctlItems = [{
+    key: 'gasoline',
+    label: 'Gasoline / Depreciation / Vehicles',
+    included: true,
+    cost: 500,
+    price: 123.45,
+    total: 132.09,
+    priceOverridden: true,
+  }];
+  const { service, inserted } = makeRevisionService({ sourceStatus: 'sent', ctlItems });
+
+  await service.createRevision('src-1', 'u1');
+
+  const quotationInsert = inserted.find((query) => query.sql.includes('INSERT INTO sales.quotations'));
+  assert.ok(quotationInsert);
+  assert.deepEqual(JSON.parse(String(quotationInsert.params[22])), ctlItems);
 });
 
 test('createRevision(): a non-existent source quotation is a 404', async () => {
@@ -497,6 +574,12 @@ function makeCreateService(opts: { vessels?: Record<string, true>; projectVessel
       if (sql.includes('INSERT INTO sales.quotations')) {
         return [{ id: 'new-quotation-id' }];
       }
+      if (sql.includes('INSERT INTO sales.quotation_external_groups')) {
+        return [{ id: 'new-group-id' }];
+      }
+      if (sql.includes('INSERT INTO sales.quotation_external_parts')) {
+        return [{ id: 'new-part-id' }];
+      }
       return [];
     },
   };
@@ -516,11 +599,122 @@ const MINIMAL_CREATE_DTO = {
   quotationDate: '2026-11-14',
   clientId: '11111111-1111-1111-1111-111111111111',
   companyId: '22222222-2222-2222-2222-222222222222',
+  items: [{ qty: 1 }],
 };
 
 const VESSEL_A = '33333333-3333-3333-3333-333333333333';
 const VESSEL_B = '44444444-4444-4444-4444-444444444444';
 const PROJECT_A = '55555555-5555-5555-5555-555555555555';
+
+test('create(): rejects a quotation with neither a Part nor priced CTL Labour, even when Installation Included is true', async () => {
+  const { service, queries } = makeCreateService({});
+  await assert.rejects(
+    () => service.create({
+      ...MINIMAL_CREATE_DTO,
+      items: [],
+      externalGroups: [{ sourceName: 'Supplier', installationIncluded: true, parts: [] }],
+    } as never, 'u1'),
+    (err: unknown) => {
+      assert.ok(err instanceof BadRequestException);
+      assert.deepEqual(err.getResponse(), { error: 'At least one Part or Labour is required' });
+      return true;
+    },
+  );
+  assert.equal(queries.some((query) => query.sql.includes('INSERT INTO sales.quotations')), false);
+});
+
+test('create(): accepts Parts only', async () => {
+  const { service } = makeCreateService({});
+  const result = await service.create({ ...MINIMAL_CREATE_DTO } as never, 'u1');
+  assert.equal(result.status, 'draft');
+});
+
+test('create(): accepts a Supplier Group Part only', async () => {
+  const { service } = makeCreateService({});
+  const result = await service.create({
+    ...MINIMAL_CREATE_DTO,
+    items: [],
+    externalGroups: [{
+      sourceName: 'Supplier',
+      parts: [{ partName: 'Widget', qty: 1, unit: 'ea', unitPrice: 10 }],
+    }],
+  } as never, 'u1');
+  assert.equal(result.status, 'draft');
+});
+
+test('create(): accepts priced CTL Labour only', async () => {
+  const { service } = makeCreateService({});
+  const result = await service.create({
+    ...MINIMAL_CREATE_DTO,
+    items: [],
+    ctlState: { labour: { included: true, price: 10 } },
+  } as never, 'u1');
+  assert.equal(result.status, 'draft');
+});
+
+test('create(): accepts Parts and priced CTL Labour together', async () => {
+  const { service } = makeCreateService({});
+  const result = await service.create({
+    ...MINIMAL_CREATE_DTO,
+    ctlState: { labour: { included: true, price: 10 } },
+  } as never, 'u1');
+  assert.equal(result.status, 'draft');
+});
+
+test('create(): accepts any included priced CTL cost row, including a non-Labour row', async () => {
+  const { service } = makeCreateService({});
+  const result = await service.create({
+    ...MINIMAL_CREATE_DTO,
+    items: [],
+    ctlState: { gasoline: { included: true, price: 10 } },
+  } as never, 'u1');
+  assert.equal(result.status, 'draft');
+});
+
+test('create(): persists an overridden CTL price and marker in ctl_items', async () => {
+  const { service, queries } = makeCreateService({});
+  await service.create({
+    ...MINIMAL_CREATE_DTO,
+    items: [],
+    ctlState: {
+      gasoline: {
+        included: true,
+        cost: 500,
+        price: 123.45,
+        total: 132.09,
+        days: 1,
+        ratePerDay: 500,
+        priceOverridden: true,
+      },
+    },
+    totals: { ctlTotal: 132.09 },
+  } as never, 'u1');
+
+  const insert = queries.find((query) => query.sql.includes('INSERT INTO sales.quotations'));
+  assert.ok(insert);
+  const storedCtlItems = JSON.parse(String(insert.params[23]));
+  assert.equal(storedCtlItems[0].price, 123.45);
+  assert.equal(storedCtlItems[0].total, 132.09);
+  assert.equal(storedCtlItems[0].priceOverridden, true);
+});
+
+test('create(): rejects a CTL cost row when it is unticked or has zero Base Price', async () => {
+  for (const cost of [
+    { included: false, price: 10 },
+    { included: true, price: 0 },
+  ]) {
+    const { service, queries } = makeCreateService({});
+    await assert.rejects(
+      () => service.create({
+        ...MINIMAL_CREATE_DTO,
+        items: [],
+        ctlState: { gasoline: cost },
+      } as never, 'u1'),
+      BadRequestException,
+    );
+    assert.equal(queries.some((query) => query.sql.includes('INSERT INTO sales.quotations')), false);
+  }
+});
 
 test('create(): requires and persists customerName without requiring a linked client', async () => {
   const { service, queries } = makeCreateService({});

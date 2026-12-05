@@ -2,7 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { Return, ReturnStatus } from './entities/return.entity';
-import { ReturnLine } from './entities/return-line.entity';
+import { ReturnLine, ReturnLineCondition } from './entities/return-line.entity';
 import { CreateReturnDto } from './dto/create-return.dto';
 import { rethrowDbError } from '../../../common/db-error.util';
 import { RequestExpiryService } from '../request-expiry/request-expiry.service';
@@ -47,6 +47,15 @@ export class ReturnsService {
             returnedBy,
             status: ReturnStatus.PENDING,
             evidenceImagePath: dto.evidenceImagePath ?? null,
+            // claude_prompt.txt ("EMS Backend -- v232 Inventory Fields
+            // Implementation (Phase 1)"): same conditional-default
+            // pattern as evidenceImagePath immediately above --
+            // omitted/null leaves every existing caller's behavior
+            // unchanged. returnedBy (above) is the only identity field
+            // on this entity and is never set from dto.
+            returnerName: dto.returnerName ?? null,
+            actualReturnDate: dto.actualReturnDate ?? null,
+            note: dto.note ?? null,
           }),
         );
 
@@ -58,6 +67,15 @@ export class ReturnsService {
                 returnId: ret.id,
                 requisitionLineId: lineDto.requisitionLineId,
                 quantity: lineDto.quantity.toString(),
+                // claude_prompt.txt ("v232 -- Phase 1 Verification +
+                // Phase 2 Backend Workflow Implementation"), Part 2.1:
+                // omitted condition defaults to 'good' here (not just
+                // at the database-column level) so the value this
+                // method persists is never ambiguous between "caller
+                // didn't send it" and "database default kicked in" --
+                // both mean the same thing, made explicit here.
+                condition: lineDto.condition ?? ReturnLineCondition.GOOD,
+                remark: lineDto.remark ?? null,
               }),
             ),
           );

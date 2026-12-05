@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayMinSize, IsArray, IsNumber, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
+import { ArrayMinSize, IsArray, IsDateString, IsNumber, IsOptional, IsString, Min, ValidateNested } from 'class-validator';
 import { IsUuidLike } from '../../../../common/is-uuid-like';
 
 // claude_prompt.txt ("Round 2: Backend for the new Cirrus inventory
@@ -24,6 +24,30 @@ export class CreateRequisitionDto {
   @IsOptional()
   @IsString()
   evidenceImagePath?: string;
+
+  // claude_prompt.txt ("v232 -- Inventory Requisition Expected Return
+  // Date"): optional on create, matching evidenceImagePath's own
+  // established optional-field pattern on this DTO -- "preserve existing
+  // behavior when the field is omitted or null" for every existing
+  // caller that never sends it.
+  @IsOptional()
+  @IsDateString()
+  expectedReturnDate?: string;
+
+  // claude_prompt.txt ("EMS Backend -- v232 Inventory Fields
+  // Implementation (Phase 1)"): optional, same pattern as
+  // evidenceImagePath/expectedReturnDate above -- borrowerName is a
+  // plain descriptive field, never a substitute for requestedBy, which
+  // the controller continues to resolve exclusively from the
+  // authenticated JWT user and which is not, and must never become, a
+  // field on this DTO.
+  @IsOptional()
+  @IsString()
+  borrowerName?: string;
+
+  @IsOptional()
+  @IsString()
+  note?: string;
 
   @IsArray()
   @ArrayMinSize(1)
