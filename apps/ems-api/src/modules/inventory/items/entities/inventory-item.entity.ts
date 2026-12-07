@@ -10,10 +10,18 @@ import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateCol
 // unit_id (uuid, NOT NULL, FK -> inventory.units) is restored per Round 2
 // Step 0 -- Unit is still an open decision, not a decision to remove the
 // column; kept here exactly as it already was before Round 1.
+// claude_prompt.txt ("Implementation Task -- Add container_only
+// Inventory Return Policy"): CONTAINER_ONLY added per
+// 1796190000000-ContainerOnlyReturnPolicyEnum.ts. The material stock
+// unit/quantity path is unchanged for items using this policy -- only
+// inventory.returns_on_status_change's own branching (see
+// 1796191000000-ContainerOnlyReturnTrigger.ts) treats it differently
+// from 'full'/'partial'/'none'.
 export enum ReturnPolicy {
   FULL = 'full',
   PARTIAL = 'partial',
   NONE = 'none',
+  CONTAINER_ONLY = 'container_only',
 }
 
 @Entity({ name: 'items', schema: 'inventory' })

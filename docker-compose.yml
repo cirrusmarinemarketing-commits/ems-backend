@@ -1,1 +1,18 @@
-# postgres + ems-api services go here - scaffold only
+services:
+  ems-api:
+    build: .
+    container_name: cirrus-ems-backend
+    restart: unless-stopped
+
+    env_file:
+      - .env
+
+    environment:
+      PORT: "3000"
+
+    ports:
+      - "3000:3000"
+
+    volumes:
+      - ./storage-data:/app/storage-data
+      - ./logs:/app/logs
