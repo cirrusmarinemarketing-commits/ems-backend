@@ -11,6 +11,10 @@ import { ReturnsService } from './returns.service';
 import { Return } from './entities/return.entity';
 import { ReturnLine, ReturnLineCondition } from './entities/return-line.entity';
 import { RequestExpiryService } from '../request-expiry/request-expiry.service';
+import { DamagedItemsService } from '../damaged-items/damaged-items.service';
+import { DamagedItem, DamagedItemStatus } from '../damaged-items/entities/damaged-item.entity';
+import { DamagedItemStatusHistory } from '../damaged-items/entities/damaged-item-status-history.entity';
+import { StockLedger } from '../stock-ledger/entities/stock-ledger.entity';
 
 // claude_prompt.txt ("Implementation Task -- Add `container_only`
 // Inventory Return Policy"), Section 7: exercises the real
@@ -18,24 +22,38 @@ import { RequestExpiryService } from '../request-expiry/request-expiry.service';
 // mocks) end-to-end -- create item -> create requisition (FIFO-reserves
 // via the existing trg_requisition_lines_reserve trigger) -> approve
 // requisition (posts the issue via requisitions_on_status_change) ->
-// create return -> approve return (the trigger this task's own
-// 1796191000000-ContainerOnlyReturnTrigger.ts migration changes) --
-// against a real scratch database, same established pattern as every
-// other *.integration.spec.ts in this codebase. Skips entirely (no
-// connection attempted) unless DB_DATABASE is explicitly set to a
-// non-cirrus_db scratch database -- this task's own Section 9 boundary
-// ("Do not connect to or modify the live database... do not read,
-// print, copy, or disclose .env files, credentials, secrets, or
-// tokens") means this round supplies no DB_* environment itself, so this
-// file was authored and type-checked but NOT executed against a real
-// database this round -- see the implementation report for the full
-// NOT-TESTED disclosure.
+// create return -> approve return (the trigger this feature's own
+// migrations change) -- against a real scratch database, same
+// established pattern as every other *.integration.spec.ts in this
+// codebase. Skips entirely (no connection attempted) unless DB_DATABASE
+// is explicitly set to a non-cirrus_db scratch database.
+//
+// claude_prompt.txt ("Implement Container-Only Return Policy Changes"):
+// container_only's quantity/stock-effect rules were substantially revised
+// this round (partial returns now allowed; stock credit now posted
+// instead of skipped) -- every container_only test below was rewritten
+// against the new behavior, run against a fresh scratch database created
+// from the current schema dump this same round (CLAUDE.md's standing
+// "scratch DBs only, dropped afterwards" rule), not merely authored --
+// see the implementation report for the exact command sequence and
+// pass/fail counts.
+//
+// claude_prompt.txt ("Fix Container-Only Return Condition Handling"): the
+// previous round's "credit regardless of condition" decision was wrong --
+// `good` credits immediately, `damaged` now goes through the EXISTING,
+// policy-agnostic damaged_items quarantine + DamagedItemsService.markGood()/
+// deactivate() workflow (unchanged code, confirmed reusable as-is), and
+// `lost` never credits and never quarantines. The condition-specific
+// stock-effect tests below were rewritten accordingly; the quantity/
+// settlement tests above this comment are untouched, since this round
+// does not change them.
 const SKIP = !process.env.DB_DATABASE || process.env.DB_DATABASE === 'cirrus_db';
 
 let dataSource: DataSource;
 let itemService: InventoryItemService;
 let requisitionsService: RequisitionsService;
 let returnsService: ReturnsService;
+let damagedItemsService: DamagedItemsService;
 
 // Same real seeded FK targets as items-activation-reorder-point.integration.spec.ts
 // (confirmed present in schema_dump_55(with_data)_backup.sql) -- reused
@@ -62,7 +80,7 @@ before(async () => {
     username: process.env.DB_USERNAME,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_DATABASE,
-    entities: [InventoryItem, Requisition, RequisitionLine, Return, ReturnLine],
+    entities: [InventoryItem, Requisition, RequisitionLine, Return, ReturnLine, DamagedItem, DamagedItemStatusHistory, StockLedger],
     synchronize: false,
   });
   await dataSource.initialize();
@@ -74,6 +92,7 @@ before(async () => {
   const requestExpiryService = new RequestExpiryService(dataSource);
   requisitionsService = new RequisitionsService(dataSource, requestExpiryService);
   returnsService = new ReturnsService(dataSource, requestExpiryService);
+  damagedItemsService = new DamagedItemsService(dataSource);
 });
 
 after(async () => {
@@ -138,54 +157,45 @@ async function damagedItemsCount(partId: string): Promise<number> {
   return Number(count);
 }
 
-// --- container_only ---
-
-test('container_only: full outstanding quantity in one Return Request is accepted', { skip: SKIP }, async () => {
-  const { requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
-  const approved = await submitAndApproveReturn(requisitionLineId, 25, ReturnLineCondition.GOOD);
-  assert.equal(approved.status, 'approved');
-});
-
-test('container_only: a quantity smaller than the outstanding issued quantity is rejected', { skip: SKIP }, async () => {
-  const { requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
-  await assert.rejects(
-    () => submitAndApproveReturn(requisitionLineId, 10, ReturnLineCondition.GOOD),
-    (err: { status?: number; message?: string }) => {
-      assert.equal(err.status, 400);
-      assert.match(err.message ?? '', /container return obligation must be discharged in full/);
-      return true;
-    },
+// claude_prompt.txt ("Fix Container-Only Return Condition Handling"): the
+// newest damaged_items row for a part, so a test can fetch its id and
+// drive it through DamagedItemsService's own markGood()/deactivate() --
+// exercising the actual decision workflow, not just confirming the row's
+// creation.
+async function latestDamagedItem(partId: string): Promise<{ id: string; status: string; quantity: string } | null> {
+  const rows: { id: string; status: string; quantity: string }[] = await dataSource.query(
+    `SELECT id, status, quantity::text AS quantity FROM inventory.damaged_items WHERE part_id = $1 ORDER BY created_at DESC LIMIT 1`,
+    [partId],
   );
-});
+  return rows[0] ?? null;
+}
 
-test('container_only: a quantity greater than the outstanding quantity is rejected', { skip: SKIP }, async () => {
-  const item = await createItem(ReturnPolicy.CONTAINER_ONLY);
-  await stockUp(item.id, 1000);
-  // Issue 25, but submit a return of 30 against the same requisition line --
-  // the DTO's own quantity validator only enforces > 0, so the over-quantity
-  // case is rejected here, at approval time, by the trigger itself.
-  const { requisition, lines } = (await requisitionsService.createRequisition(
-    { lines: [{ partId: item.id, quantity: 25 }] } as never,
-    FK.adminUserId,
-  ))!;
-  await requisitionsService.approveRequisition(requisition.id, FK.adminUserId);
-  await assert.rejects(
-    () => submitAndApproveReturn(lines[0].id, 30, ReturnLineCondition.GOOD),
-    (err: { status?: number; message?: string }) => {
-      assert.equal(err.status, 400);
-      assert.match(err.message ?? '', /container return obligation must be discharged in full/);
-      return true;
-    },
+// claude_prompt.txt ("Implement Container-Only Return Policy Changes"):
+// the newest stock_ledger row's own movement_type/quantity, so a test can
+// assert exactly what was posted for the actual (possibly partial)
+// returned quantity, not merely that the row count changed.
+async function latestStockLedgerRow(partId: string): Promise<{ movementType: string; quantity: string } | null> {
+  const rows: { movementType: string; quantity: string }[] = await dataSource.query(
+    `SELECT movement_type AS "movementType", quantity::text AS quantity
+     FROM inventory.stock_ledger WHERE part_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
+    [partId],
   );
-});
+  return rows[0] ?? null;
+}
 
-test('container_only: an approved request discharges the outstanding return obligation (dashboard outstanding-quantity query clears to zero)', { skip: SKIP }, async () => {
-  const { item, requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
-  await submitAndApproveReturn(requisitionLineId, 25, ReturnLineCondition.GOOD);
-
+// Same outstanding-quantity query as the current dashboard.service.ts
+// getMonthly() (the container_only CASE this round added) -- inlined here,
+// not imported, to keep this file's existing self-contained "exercise the
+// real services/SQL shape directly" pattern; kept byte-for-byte in sync
+// with dashboard.service.ts's own query by direct comparison at review
+// time, not by shared code.
+async function outstandingQuantityFor(requisitionLineId: string): Promise<number> {
   const rows: { outstandingQuantity: string }[] = await dataSource.query(
     `
-    SELECT (rl.quantity - COALESCE(ret_sum.returned, 0))::text AS "outstandingQuantity"
+    SELECT (CASE
+      WHEN i.return_policy = 'container_only' AND ret_sum.returned IS NOT NULL THEN 0
+      ELSE rl.quantity - COALESCE(ret_sum.returned, 0)
+    END)::text AS "outstandingQuantity"
     FROM inventory.requisition_lines rl
     JOIN inventory.requisitions r ON r.id = rl.requisition_id AND r.status = 'approved'
     JOIN inventory.items i ON i.id = rl.part_id AND i.return_policy <> 'none'
@@ -199,55 +209,201 @@ test('container_only: an approved request discharges the outstanding return obli
     `,
     [requisitionLineId],
   );
-  assert.equal(rows.length, 1);
-  assert.equal(Number(rows[0].outstandingQuantity), 0, 'fully discharged -- excluded from the ">0" outstanding filter, confirming the dashboard clears it');
-  assert.ok(item.id);
+  return Number(rows[0]?.outstandingQuantity ?? NaN);
+}
+
+// --- container_only (new business rules, this round) ---
+
+test('container_only: a partial return (less than the issued quantity) is accepted -- Issued 25 / Returned 20, from the task\'s own example', { skip: SKIP }, async () => {
+  const { requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
+  const approved = await submitAndApproveReturn(requisitionLineId, 20, ReturnLineCondition.GOOD);
+  assert.equal(approved.status, 'approved');
 });
 
-test('container_only: condition = good produces no material stock credit', { skip: SKIP }, async () => {
+test('container_only: a full return (equal to the issued quantity) is still accepted', { skip: SKIP }, async () => {
+  const { requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
+  const approved = await submitAndApproveReturn(requisitionLineId, 25, ReturnLineCondition.GOOD);
+  assert.equal(approved.status, 'approved');
+});
+
+test('container_only: zero and negative return quantities are rejected (pre-existing column CHECK, confirmed to also cover this policy)', { skip: SKIP }, async () => {
+  const { requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
+  // Rejected by the DTO's own @Min(0.001) before this even reaches the
+  // database -- asserted here against the real ReturnsService.createReturn,
+  // not a unit-level DTO test, to confirm the full path for this policy.
+  await assert.rejects(() => returnsService.createReturn({ lines: [{ requisitionLineId, quantity: 0, condition: ReturnLineCondition.GOOD }] } as never, FK.adminUserId));
+  await assert.rejects(() => returnsService.createReturn({ lines: [{ requisitionLineId, quantity: -5, condition: ReturnLineCondition.GOOD }] } as never, FK.adminUserId));
+});
+
+test('container_only: a quantity greater than the issued quantity is rejected', { skip: SKIP }, async () => {
+  const { requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
+  await assert.rejects(
+    () => submitAndApproveReturn(requisitionLineId, 30, ReturnLineCondition.GOOD),
+    (err: { status?: number; message?: string }) => {
+      assert.equal(err.status, 400);
+      assert.match(err.message ?? '', /cannot exceed the issued quantity/);
+      return true;
+    },
+  );
+});
+
+test('container_only: a second Return Request against the same issued line is rejected after approval, even when the first was only partial', { skip: SKIP }, async () => {
+  const { requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
+  await submitAndApproveReturn(requisitionLineId, 20, ReturnLineCondition.GOOD);
+  await assert.rejects(
+    () => submitAndApproveReturn(requisitionLineId, 5, ReturnLineCondition.GOOD),
+    (err: { status?: number; message?: string }) => {
+      assert.equal(err.status, 400);
+      assert.match(err.message ?? '', /already been settled by a prior approved return/);
+      return true;
+    },
+  );
+});
+
+test('container_only: approval settles outstandingQuantity to zero even though the actual returned quantity is partial (Issued 25 / Returned 20)', { skip: SKIP }, async () => {
+  const { requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
+  assert.equal(await outstandingQuantityFor(requisitionLineId), 25, 'before any return, the full issued quantity is outstanding');
+  await submitAndApproveReturn(requisitionLineId, 20, ReturnLineCondition.GOOD);
+  assert.equal(await outstandingQuantityFor(requisitionLineId), 0, 'settled -- outstanding reads 0 despite only 20 of 25 actually being returned');
+
+  // The real returned quantity must still be the true 20, not silently
+  // rewritten to 25 -- queried directly, independent of the
+  // outstandingQuantity helper above.
+  const [{ returned }]: { returned: string }[] = await dataSource.query(
+    `SELECT COALESCE(SUM(rtl.quantity), 0)::text AS returned
+     FROM inventory.return_lines rtl JOIN inventory.returns rt ON rt.id = rtl.return_id AND rt.status = 'approved'
+     WHERE rtl.requisition_line_id = $1`,
+    [requisitionLineId],
+  );
+  assert.equal(Number(returned), 20, 'the actual returned quantity is preserved in the records, never falsely inflated to the issued quantity');
+});
+
+test('container_only: exactly one Return stock_ledger entry is created, for the actual (partial) returned quantity -- no second entry for the consumed remainder', { skip: SKIP }, async () => {
   const { item, requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
   const before = await stockLedgerCount(item.id);
-  await submitAndApproveReturn(requisitionLineId, 25, ReturnLineCondition.GOOD);
+  await submitAndApproveReturn(requisitionLineId, 20, ReturnLineCondition.GOOD);
   const after = await stockLedgerCount(item.id);
-  assert.equal(after, before, 'no new stock_ledger row for a container_only return, regardless of condition');
+  assert.equal(after, before + 1, 'exactly one new stock_ledger row, not two (no separate consumption entry for the remaining 5)');
+  const row = await latestStockLedgerRow(item.id);
+  assert.equal(row?.movementType, 'return');
+  assert.equal(Number(row?.quantity), 20, 'the ledger entry is for the actual returned quantity (20), never the issued quantity (25)');
 });
 
-test('container_only: condition = damaged produces no quarantine record', { skip: SKIP }, async () => {
+test('container_only: no consumption-type ledger entry exists for the unreturned remainder -- the ledger has no such movement type at all', { skip: SKIP }, async () => {
   const { item, requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
-  const before = await damagedItemsCount(item.id);
-  await submitAndApproveReturn(requisitionLineId, 25, ReturnLineCondition.DAMAGED, 'container test damaged remark');
-  const after = await damagedItemsCount(item.id);
-  assert.equal(after, before, 'no new damaged_items row for a container_only return, even when condition = damaged');
+  await submitAndApproveReturn(requisitionLineId, 20, ReturnLineCondition.GOOD);
+  const movementTypes: { movementType: string }[] = await dataSource.query(
+    `SELECT DISTINCT movement_type AS "movementType" FROM inventory.stock_ledger WHERE part_id = $1`,
+    [item.id],
+  );
+  // inventory.ledger_movement_type only ever has 'receipt' / 'requisition'
+  // / 'return' / 'sale' -- a 'consumption' value is not merely unused by
+  // this trigger, it does not exist in the enum, so this query's own
+  // result set structurally cannot contain one. Asserted directly rather
+  // than assumed. Unaffected by this round's condition-handling fix.
+  assert.ok(movementTypes.every((row) => row.movementType !== 'consumption'));
+  assert.ok(movementTypes.some((row) => row.movementType === 'return'), 'the actual return credit was posted');
 });
 
-test('container_only: condition = lost produces no material stock movement', { skip: SKIP }, async () => {
+// --- condition-specific stock handling (this round's own fix) ---
+
+test('container_only + damaged: approval does NOT immediately increase stock, and enters the existing damaged-item workflow', { skip: SKIP }, async () => {
   const { item, requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
   const ledgerBefore = await stockLedgerCount(item.id);
   const damagedBefore = await damagedItemsCount(item.id);
-  await submitAndApproveReturn(requisitionLineId, 25, ReturnLineCondition.LOST);
-  assert.equal(await stockLedgerCount(item.id), ledgerBefore);
-  assert.equal(await damagedItemsCount(item.id), damagedBefore);
+  await submitAndApproveReturn(requisitionLineId, 20, ReturnLineCondition.DAMAGED, 'container damaged remark');
+  assert.equal(await stockLedgerCount(item.id), ledgerBefore, 'a damaged container_only return must not immediately credit stock');
+  assert.equal(await damagedItemsCount(item.id), damagedBefore + 1, 'exactly one damaged_items row is created, via the same existing quarantine mechanism every other policy already uses');
+  const row = await latestDamagedItem(item.id);
+  assert.equal(row?.status, DamagedItemStatus.DAMAGED, 'the new row starts in the damaged status, awaiting a decision, same as the pre-existing workflow');
+  assert.equal(Number(row?.quantity), 20, 'the quarantined quantity is the actual returned quantity (20), never the issued quantity (25)');
 });
 
-test('container_only: no material stock ledger movement is created for any condition (combined check across good/damaged/lost)', { skip: SKIP }, async () => {
+test('container_only + damaged: the existing decision workflow remains functional -- DamagedItemsService.markGood() resolves it and applies the normal stock-handling behavior', { skip: SKIP }, async () => {
+  const { item, requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
+  await submitAndApproveReturn(requisitionLineId, 20, ReturnLineCondition.DAMAGED, 'container damaged remark, later confirmed usable');
+  const quarantined = await latestDamagedItem(item.id);
+  assert.ok(quarantined, 'a damaged_items row must exist to resolve');
+
+  const ledgerBeforeDecision = await stockLedgerCount(item.id);
+  // Exercises the real, unmodified DamagedItemsService.markGood() -- the
+  // actual decision process, not merely the row's creation -- confirming
+  // it is reusable as-is for a container_only-sourced damaged_items row
+  // (it reads item.partId/item.lotId/item.quantity/item.returnLineId only,
+  // never return_policy, so it was already policy-agnostic before this
+  // round and needed no change).
+  const resolved = await damagedItemsService.markGood(quarantined!.id, FK.adminUserId);
+  assert.equal(resolved.status, DamagedItemStatus.GOOD, 'markGood() transitions the row to good, exactly as it already does for any other policy');
+
+  const ledgerAfterDecision = await stockLedgerCount(item.id);
+  assert.equal(ledgerAfterDecision, ledgerBeforeDecision + 1, 'the normal stock-handling behavior of markGood() -- posting exactly one return credit at resolution time, not at approval time -- fires correctly for a container_only-sourced row');
+  const row = await latestStockLedgerRow(item.id);
+  assert.equal(row?.movementType, 'return');
+  assert.equal(Number(row?.quantity), 20, 'the eventual credit is for the actual returned quantity, same as the quarantined amount');
+});
+
+test('container_only + lost: approval creates no Stock Ledger entry and no damaged_items record', { skip: SKIP }, async () => {
+  const { item, requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
+  const ledgerBefore = await stockLedgerCount(item.id);
+  const damagedBefore = await damagedItemsCount(item.id);
+  await submitAndApproveReturn(requisitionLineId, 20, ReturnLineCondition.LOST);
+  assert.equal(await stockLedgerCount(item.id), ledgerBefore, 'a lost container_only return must never credit stock, under any circumstances');
+  assert.equal(await damagedItemsCount(item.id), damagedBefore, 'a lost container_only return must never create a damaged_items record');
+});
+
+test('container_only + lost: the submitted remark is preserved as the record of the loss', { skip: SKIP }, async () => {
+  const { requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
+  const remarkText = 'container lost in transit, confirmed by site supervisor';
+  const created = (await returnsService.createReturn(
+    { lines: [{ requisitionLineId, quantity: 20, condition: ReturnLineCondition.LOST, remark: remarkText }] } as never,
+    FK.adminUserId,
+  ))!;
+  await returnsService.approveReturn(created.return.id, FK.adminUserId);
+  const [{ remark }]: { remark: string | null }[] = await dataSource.query(
+    `SELECT remark FROM inventory.return_lines WHERE id = $1`,
+    [created.lines[0].id],
+  );
+  assert.equal(remark, remarkText, 'the submitted remark remains on the return_line, unmodified, as the only record of the loss');
+});
+
+test('container_only: all three conditions preserve the actual returned quantity -- never silently rewritten to the issued quantity', { skip: SKIP }, async () => {
   for (const condition of [ReturnLineCondition.GOOD, ReturnLineCondition.DAMAGED, ReturnLineCondition.LOST]) {
-    const { item, requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
-    const before = await stockLedgerCount(item.id);
-    await submitAndApproveReturn(requisitionLineId, 25, condition, condition === ReturnLineCondition.DAMAGED ? 'remark' : undefined);
-    assert.equal(await stockLedgerCount(item.id), before, `condition=${condition} must not post a stock_ledger row`);
+    const { requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
+    await submitAndApproveReturn(requisitionLineId, 20, condition, condition === ReturnLineCondition.DAMAGED ? 'remark' : undefined);
+    const [{ returned }]: { returned: string }[] = await dataSource.query(
+      `SELECT COALESCE(SUM(rtl.quantity), 0)::text AS returned
+       FROM inventory.return_lines rtl JOIN inventory.returns rt ON rt.id = rtl.return_id AND rt.status = 'approved'
+       WHERE rtl.requisition_line_id = $1`,
+      [requisitionLineId],
+    );
+    assert.equal(Number(returned), 20, `condition=${condition} must preserve the real returned quantity (20), never the issued quantity (25)`);
   }
 });
 
-test('container_only: a second request cannot be used to complete an obligation already discharged', { skip: SKIP }, async () => {
+test('container_only: all three conditions settle the return obligation -- a second request is rejected regardless of the first request\'s condition', { skip: SKIP }, async () => {
+  for (const condition of [ReturnLineCondition.GOOD, ReturnLineCondition.DAMAGED, ReturnLineCondition.LOST]) {
+    const { requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
+    await submitAndApproveReturn(requisitionLineId, 20, condition, condition === ReturnLineCondition.DAMAGED ? 'remark' : undefined);
+    assert.equal(await outstandingQuantityFor(requisitionLineId), 0, `condition=${condition} must settle outstandingQuantity to zero`);
+    await assert.rejects(
+      () => submitAndApproveReturn(requisitionLineId, 5, ReturnLineCondition.GOOD),
+      (err: { status?: number; message?: string }) => {
+        assert.equal(err.status, 400);
+        assert.match(err.message ?? '', /already been settled by a prior approved return/);
+        return true;
+      },
+      `condition=${condition} must still reject a second request after approval`,
+    );
+  }
+});
+
+test('container_only: the existing damaged-remark requirement is still enforced -- a damaged line with no remark is rejected at creation', { skip: SKIP }, async () => {
   const { requisitionLineId } = await issueItem(ReturnPolicy.CONTAINER_ONLY, 25);
-  await submitAndApproveReturn(requisitionLineId, 25, ReturnLineCondition.GOOD);
   await assert.rejects(
-    () => submitAndApproveReturn(requisitionLineId, 25, ReturnLineCondition.GOOD),
-    (err: { status?: number; message?: string }) => {
-      assert.equal(err.status, 400);
-      assert.match(err.message ?? '', /container return obligation must be discharged in full/);
-      return true;
-    },
+    () => returnsService.createReturn(
+      { lines: [{ requisitionLineId, quantity: 20, condition: ReturnLineCondition.DAMAGED }] } as never,
+      FK.adminUserId,
+    ),
   );
 });
 

@@ -108,6 +108,64 @@ test('updateStatus: invalid target status is still rejected before any permissio
   assert.deepEqual(spy.calls, []);
 });
 
+// claude_prompt.txt ("Implement Quotation Status Immutability Fix"):
+// rejected/expired are now terminal too, same as accepted above -- no
+// status-update query runner has already run, and assertPermission is
+// never reached, for any transition away from either status.
+test('updateStatus: rejected is terminal -- rejected before the target is even consulted, assertPermission never called, no UPDATE issued', async () => {
+  const { service, spy, queryRunner } = makeUpdateStatusService({ currentStatus: 'rejected' });
+  await assert.rejects(
+    () => service.updateStatus('q1', 'draft', 'u1'),
+    (err: unknown) => {
+      assert.ok(err instanceof ForbiddenException);
+      assert.equal(((err as ForbiddenException).getResponse() as { errorCode: string }).errorCode, 'QUOTATION_NOT_DRAFT_IMMUTABLE');
+      return true;
+    },
+  );
+  assert.deepEqual(spy.calls, []);
+  assert.ok(!queryRunner.queries.some((q) => q.sql.includes('UPDATE sales.quotations')));
+});
+
+test('updateStatus: rejected cannot transition to sent either, even with sales.update held', async () => {
+  const { service, spy } = makeUpdateStatusService({ currentStatus: 'rejected' });
+  await assert.rejects(
+    () => service.updateStatus('q1', 'sent', 'u1'),
+    (err: unknown) => {
+      assert.ok(err instanceof ForbiddenException);
+      assert.equal(((err as ForbiddenException).getResponse() as { errorCode: string }).errorCode, 'QUOTATION_NOT_DRAFT_IMMUTABLE');
+      return true;
+    },
+  );
+  assert.deepEqual(spy.calls, []);
+});
+
+test('updateStatus: expired is terminal -- cannot transition to draft, assertPermission never called, no UPDATE issued', async () => {
+  const { service, spy, queryRunner } = makeUpdateStatusService({ currentStatus: 'expired' });
+  await assert.rejects(
+    () => service.updateStatus('q1', 'draft', 'u1'),
+    (err: unknown) => {
+      assert.ok(err instanceof ForbiddenException);
+      assert.equal(((err as ForbiddenException).getResponse() as { errorCode: string }).errorCode, 'QUOTATION_NOT_DRAFT_IMMUTABLE');
+      return true;
+    },
+  );
+  assert.deepEqual(spy.calls, []);
+  assert.ok(!queryRunner.queries.some((q) => q.sql.includes('UPDATE sales.quotations')));
+});
+
+test('updateStatus: expired cannot transition directly to accepted either, even with sales.approve held', async () => {
+  const { service, spy } = makeUpdateStatusService({ currentStatus: 'expired' });
+  await assert.rejects(
+    () => service.updateStatus('q1', 'accepted', 'u1'),
+    (err: unknown) => {
+      assert.ok(err instanceof ForbiddenException);
+      assert.equal(((err as ForbiddenException).getResponse() as { errorCode: string }).errorCode, 'QUOTATION_NOT_DRAFT_IMMUTABLE');
+      return true;
+    },
+  );
+  assert.deepEqual(spy.calls, []);
+});
+
 // update() (header PATCH) -- immutability check, added v185; re-worked for
 // v186's Draft-vs-Revision authorization split (claude_prompt.txt, "v186
 // -- Quotation Authorization & Editing Workflow Refactor").

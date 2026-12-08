@@ -815,14 +815,21 @@ export class QuotationService {
         return null;
       }
 
-      // Accepted is terminal -- no permission, and no target status
-      // (including re-requesting 'accepted' itself), moves it anywhere.
-      // Checked before the target is even consulted, so a caller cannot
-      // bypass this by manipulating the requested status value.
+      // Accepted, Rejected, and Expired are all terminal -- no permission,
+      // and no target status (including re-requesting the same status),
+      // moves any of them anywhere. Checked before the target is even
+      // consulted, so a caller cannot bypass this by manipulating the
+      // requested status value.
       if (existing[0].status === 'accepted') {
         throw new ForbiddenException(
           'Quotation is accepted and cannot change status',
           { errorCode: 'QUOTATION_ACCEPTED_IMMUTABLE' },
+        );
+      }
+      if (existing[0].status === 'rejected' || existing[0].status === 'expired') {
+        throw new ForbiddenException(
+          'Quotation is not a Draft and cannot change status directly; create a Revision instead',
+          { errorCode: 'QUOTATION_NOT_DRAFT_IMMUTABLE' },
         );
       }
 
