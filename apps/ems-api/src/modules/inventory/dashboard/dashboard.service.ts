@@ -85,12 +85,33 @@ export class DashboardService {
       [targetMonth],
     );
 
+    // claude_prompt.txt ("Implement Container-Only Return Policy
+    // Changes") §3: for container_only, once any approved return exists
+    // for a requisition line, the return obligation is fully settled --
+    // outstandingQuantity must read 0 even when the real returnedQuantity
+    // is less than issuedQuantity (a partial return). `ret_sum.returned
+    // IS NOT NULL` is exactly "at least one approved return_lines row
+    // references this requisition line" (the subquery only aggregates
+    // rows already joined to an approved return), which is also the
+    // trigger's own "has this container obligation already been settled"
+    // condition (inventory.returns_on_status_change's `v_already_returned
+    // > 0` check) -- so this CASE and the trigger's own guard always
+    // agree, with no new column needed. returnedQuantity itself is left
+    // as the real, unmodified sum -- never forced to equal issuedQuantity
+    // -- so the two figures can legitimately differ for a settled
+    // container_only line (20 returned / 0 outstanding on a 25 issued
+    // line), which is the point of this change, not a bug. 'none',
+    // 'full', and 'partial' items are unaffected -- the CASE's ELSE arm
+    // is the exact pre-existing expression.
     const itemsIssuedNotReturned: DashboardMonthly['itemsIssuedNotReturned'] = await this.dataSource.query(`
       SELECT
         rl.id AS "requisitionLineId", rl.part_id AS "partId", i.description,
         rl.quantity::text AS "issuedQuantity",
         COALESCE(ret_sum.returned, 0)::text AS "returnedQuantity",
-        (rl.quantity - COALESCE(ret_sum.returned, 0))::text AS "outstandingQuantity"
+        (CASE
+          WHEN i.return_policy = 'container_only' AND ret_sum.returned IS NOT NULL THEN 0
+          ELSE rl.quantity - COALESCE(ret_sum.returned, 0)
+        END)::text AS "outstandingQuantity"
       FROM inventory.requisition_lines rl
       JOIN inventory.requisitions r ON r.id = rl.requisition_id AND r.status = 'approved'
       JOIN inventory.items i ON i.id = rl.part_id AND i.return_policy <> 'none'
@@ -100,7 +121,10 @@ export class DashboardService {
         JOIN inventory.returns rt ON rt.id = rtl.return_id AND rt.status = 'approved'
         GROUP BY rtl.requisition_line_id
       ) ret_sum ON ret_sum.requisition_line_id = rl.id
-      WHERE (rl.quantity - COALESCE(ret_sum.returned, 0)) > 0
+      WHERE (CASE
+        WHEN i.return_policy = 'container_only' AND ret_sum.returned IS NOT NULL THEN 0
+        ELSE rl.quantity - COALESCE(ret_sum.returned, 0)
+      END) > 0
       ORDER BY rl.created_at ASC
     `);
 
