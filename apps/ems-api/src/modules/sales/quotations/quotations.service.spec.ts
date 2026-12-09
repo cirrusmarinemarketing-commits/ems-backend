@@ -552,6 +552,24 @@ test('createRevision(): copies an overridden CTL price marker', async () => {
   assert.deepEqual(JSON.parse(String(quotationInsert.params[22])), ctlItems);
 });
 
+test('createRevision(): preserves free-length Labour descriptions in ctl_items', async () => {
+  const ctlItems = [{
+    key: 'labour',
+    included: true,
+    price: 123,
+    total: 123,
+    days: 2,
+    dayDescriptions: ['First', '', 'Third'],
+  }];
+  const { service, inserted } = makeRevisionService({ sourceStatus: 'sent', ctlItems });
+
+  await service.createRevision('src-1', 'u1');
+
+  const quotationInsert = inserted.find((query) => query.sql.includes('INSERT INTO sales.quotations'));
+  assert.ok(quotationInsert);
+  assert.deepEqual(JSON.parse(String(quotationInsert.params[22])), ctlItems);
+});
+
 test('createRevision(): a non-existent source quotation is a 404', async () => {
   const { service } = makeRevisionService({ sourceStatus: undefined });
   await assert.rejects(() => service.createRevision('missing', 'u1'), NotFoundException);

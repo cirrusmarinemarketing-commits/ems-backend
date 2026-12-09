@@ -292,6 +292,7 @@ export class CtlRowStateDto {
 
   @IsOptional()
   @IsArray()
+  @IsString({ each: true })
   dayDescriptions?: string[];
 
   @IsOptional()
@@ -312,6 +313,24 @@ class IsCtlPriceOverrideMarkerMap implements ValidatorConstraintInterface {
 
   defaultMessage(): string {
     return 'priceOverridden must be a boolean when provided';
+  }
+}
+
+@ValidatorConstraint({ name: 'isCtlDayDescriptionsMap', async: false })
+class IsCtlDayDescriptionsMap implements ValidatorConstraintInterface {
+  validate(value: unknown): boolean {
+    if (value === null || typeof value !== 'object' || Array.isArray(value)) return true;
+    return Object.values(value as Record<string, unknown>).every((row) => {
+      if (row === null || typeof row !== 'object' || Array.isArray(row)) return true;
+      const descriptions = (row as Record<string, unknown>).dayDescriptions;
+      return descriptions === undefined || (
+        Array.isArray(descriptions) && descriptions.every((description) => typeof description === 'string')
+      );
+    });
+  }
+
+  defaultMessage(): string {
+    return 'dayDescriptions must be an array of strings when provided';
   }
 }
 
@@ -416,6 +435,7 @@ export class CreateQuotationDto {
   @IsOptional()
   @IsObject()
   @Validate(IsCtlPriceOverrideMarkerMap)
+  @Validate(IsCtlDayDescriptionsMap)
   ctlState?: Record<string, CtlRowStateDto>;
 
   @IsOptional()

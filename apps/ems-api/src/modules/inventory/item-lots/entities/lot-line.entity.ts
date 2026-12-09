@@ -8,6 +8,17 @@ import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeor
 // (the live master price) changing later. Inserting a row here triggers
 // an immediate stock_ledger 'receipt' row at the database level
 // (trg_lot_lines_post_ledger) -- not duplicated in application code.
+//
+// claude_prompt.txt ("Issue 5 -- Requisition Line Unit Cost Snapshot,
+// Phase 2: Implementation"): costPerUnit is the one authoritative
+// acquisition cost `inventory.requisitions_on_status_change()` snapshots
+// into `stock_ledger.cost_per_unit_snapshot` at issue time. This table
+// was already append-only by convention (no application code path ever
+// updated or deleted a row here); `1796198000000-RequisitionIssueCostSnapshot`
+// now also enforces this at the database level
+// (trg_lot_lines_block_mutation, BEFORE UPDATE OR DELETE) -- the same
+// posture stock_ledger and inventory.return_line_lot_allocations already
+// have.
 @Entity({ name: 'lot_lines', schema: 'inventory' })
 export class LotLine {
   @PrimaryGeneratedColumn('uuid')

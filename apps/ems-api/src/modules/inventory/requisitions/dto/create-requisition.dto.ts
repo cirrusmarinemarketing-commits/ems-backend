@@ -22,6 +22,10 @@ export class CreateRequisitionLineDto {
 
 export class CreateRequisitionDto {
   @IsOptional()
+  @IsUuidLike()
+  workOrderId?: string;
+
+  @IsOptional()
   @IsString()
   evidenceImagePath?: string;
 

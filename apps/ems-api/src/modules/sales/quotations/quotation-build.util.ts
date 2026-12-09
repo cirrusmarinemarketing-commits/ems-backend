@@ -367,8 +367,8 @@ export function buildGroupsAndLines(dto: CreateQuotationDto): { groups: BuiltGro
       notes.push(`${ctl.days} Day / ${(ctl.technicians as number | undefined) ?? 1} Technicians`);
 
       const dayDescriptions = (ctl.dayDescriptions as unknown[] | undefined) ?? [];
-      dayDescriptions.forEach((d, i) => {
-        if (d && String(d).trim()) notes.push(`Day ${i + 1}: ${String(d).trim()}`);
+      dayDescriptions.forEach((description) => {
+        if (typeof description === 'string' && description.trim()) notes.push(description.trim());
       });
     }
 

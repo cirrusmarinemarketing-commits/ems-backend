@@ -145,6 +145,14 @@ export class User {
   isActive?: boolean;
   accessScope?: string | null;
 
+  // Not a @Column -- `profile` is a real column on core.users (confirmed
+  // directly against the live database), but every read/write path for it
+  // goes through raw SQL in profile-photo.util.ts rather than the ORM
+  // (same reasoning as isActive/accessScope above: TypeORM's default
+  // find()/findOne() never selects it, so it is declared here only as a
+  // plain property for callers that populate it themselves).
+  profile?: string | null;
+
   @CreateDateColumn({
     name: 'created_at',
     type: 'timestamptz',

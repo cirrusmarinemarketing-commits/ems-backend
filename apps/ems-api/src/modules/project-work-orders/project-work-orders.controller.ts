@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { WorkOrderService } from '../work-orders/work-orders.service';
 import { ProjectsService } from '../projects/projects.service';
 import { CreateProjectWorkOrderDto } from './dto/create-project-work-order.dto';
@@ -6,6 +6,8 @@ import { UpdateProjectWorkOrderDto } from './dto/update-project-work-order.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { User } from '../user-access/entities/user.entity';
+import { RequisitionsService } from '../inventory/requisitions/requisitions.service';
+import { PermissionsService } from '../auth/permissions.service';
 
 const UUID_PARAM = ':id';
 
@@ -19,6 +21,8 @@ export class ProjectWorkOrdersController {
   constructor(
     private readonly workOrderService: WorkOrderService,
     private readonly projectsService: ProjectsService,
+    private readonly requisitionsService: RequisitionsService,
+    private readonly permissionsService: PermissionsService,
   ) {}
 
   private async requireProject(projectId: string): Promise<void> {
@@ -28,9 +32,28 @@ export class ProjectWorkOrdersController {
 
   @UseGuards(JwtAuthGuard)
   @Get()
-  async findAll(@Param('projectId') projectId: string) {
+  async findAll(
+    @Param('projectId') projectId: string,
+    @Query('includeRequisitions') includeRequisitions?: string,
+    @CurrentUser() user?: User,
+  ) {
     await this.requireProject(projectId);
-    return this.workOrderService.findByProjectId(projectId);
+    const workOrders = await this.workOrderService.findByProjectId(projectId);
+    if (includeRequisitions !== 'true') return workOrders;
+
+    await this.permissionsService.assertPermission(user!.id, 'requisitions.read');
+    const requisitions = await this.requisitionsService.findByWorkOrderIds(workOrders.map((workOrder) => workOrder.id));
+    const byWorkOrder = new Map<string, typeof requisitions>();
+    for (const requisition of requisitions) {
+      if (!requisition.workOrderId) continue;
+      const rows = byWorkOrder.get(requisition.workOrderId) ?? [];
+      rows.push(requisition);
+      byWorkOrder.set(requisition.workOrderId, rows);
+    }
+    return workOrders.map((workOrder) => ({
+      ...workOrder,
+      requisitions: byWorkOrder.get(workOrder.id) ?? [],
+    }));
   }
 
   // claude_prompt.txt ("Backend phase 2 of the ship-repair project
@@ -72,6 +95,21 @@ export class ProjectWorkOrdersController {
   @Get(UUID_PARAM)
   async findOne(@Param('projectId') projectId: string, @Param('id') id: string) {
     return this.requireOwnWorkOrder(projectId, id);
+  }
+
+  // Additive retrieval path: retains the existing Work Order payload and
+  // returns its Requisition headers separately. Requisition lines remain
+  // available through GET /inventory/requisitions/:id.
+  @UseGuards(JwtAuthGuard)
+  @Get(`${UUID_PARAM}/requisitions`)
+  async findRequisitions(
+    @Param('projectId') projectId: string,
+    @Param('id') id: string,
+    @CurrentUser() user: User,
+  ) {
+    await this.permissionsService.assertPermission(user.id, 'requisitions.read');
+    await this.requireOwnWorkOrder(projectId, id);
+    return this.requisitionsService.findByWorkOrderId(id);
   }
 
   @UseGuards(JwtAuthGuard)

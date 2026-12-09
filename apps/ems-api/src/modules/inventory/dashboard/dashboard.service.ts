@@ -32,6 +32,7 @@ export type DashboardMonthly = {
     description: string;
     issuedQuantity: string;
     returnedQuantity: string;
+    pendingReturnQuantity: string;
     outstandingQuantity: string;
   }[];
   receivingCount: number;
@@ -103,27 +104,53 @@ export class DashboardService {
     // line), which is the point of this change, not a bug. 'none',
     // 'full', and 'partial' items are unaffected -- the CASE's ELSE arm
     // is the exact pre-existing expression.
+    //
+    // claude_prompt.txt ("EMS Backend -- Issue 1 Phase 2: Return Workflow
+    // Implementation"), Section 5: "issuedQuantity" is now the actual
+    // issued quantity derived from the immutable stock_ledger (SUM of
+    // this line's negative requisition-issue rows), not the requested
+    // rl.quantity -- requested and actually-issued can differ (e.g. a
+    // line only partially fulfilled before approval, or adjusted stock);
+    // presenting the requested amount as "issued" was the exact gap the
+    // Phase 2 audit flagged. A new pendingReturnQuantity column exposes
+    // unexpired pending Return reservations separately, rather than
+    // folding them into outstandingQuantity -- outstandingQuantity's own
+    // definition (issued minus approved-returned, container_only settled
+    // exception aside) is otherwise unchanged.
     const itemsIssuedNotReturned: DashboardMonthly['itemsIssuedNotReturned'] = await this.dataSource.query(`
       SELECT
         rl.id AS "requisitionLineId", rl.part_id AS "partId", i.description,
-        rl.quantity::text AS "issuedQuantity",
+        COALESCE(issued_sum.issued, 0)::text AS "issuedQuantity",
         COALESCE(ret_sum.returned, 0)::text AS "returnedQuantity",
+        COALESCE(pending_sum.pending, 0)::text AS "pendingReturnQuantity",
         (CASE
           WHEN i.return_policy = 'container_only' AND ret_sum.returned IS NOT NULL THEN 0
-          ELSE rl.quantity - COALESCE(ret_sum.returned, 0)
+          ELSE COALESCE(issued_sum.issued, 0) - COALESCE(ret_sum.returned, 0)
         END)::text AS "outstandingQuantity"
       FROM inventory.requisition_lines rl
       JOIN inventory.requisitions r ON r.id = rl.requisition_id AND r.status = 'approved'
       JOIN inventory.items i ON i.id = rl.part_id AND i.return_policy <> 'none'
+      LEFT JOIN (
+        SELECT source_document_line_id AS requisition_line_id, SUM(-quantity) AS issued
+        FROM inventory.stock_ledger
+        WHERE source_document_type = 'requisition' AND movement_type = 'requisition'
+        GROUP BY source_document_line_id
+      ) issued_sum ON issued_sum.requisition_line_id = rl.id
       LEFT JOIN (
         SELECT rtl.requisition_line_id, SUM(rtl.quantity) AS returned
         FROM inventory.return_lines rtl
         JOIN inventory.returns rt ON rt.id = rtl.return_id AND rt.status = 'approved'
         GROUP BY rtl.requisition_line_id
       ) ret_sum ON ret_sum.requisition_line_id = rl.id
+      LEFT JOIN (
+        SELECT rtl.requisition_line_id, SUM(rtl.quantity) AS pending
+        FROM inventory.return_lines rtl
+        JOIN inventory.returns rt ON rt.id = rtl.return_id AND rt.status = 'pending' AND rt.expires_at > now()
+        GROUP BY rtl.requisition_line_id
+      ) pending_sum ON pending_sum.requisition_line_id = rl.id
       WHERE (CASE
         WHEN i.return_policy = 'container_only' AND ret_sum.returned IS NOT NULL THEN 0
-        ELSE rl.quantity - COALESCE(ret_sum.returned, 0)
+        ELSE COALESCE(issued_sum.issued, 0) - COALESCE(ret_sum.returned, 0)
       END) > 0
       ORDER BY rl.created_at ASC
     `);

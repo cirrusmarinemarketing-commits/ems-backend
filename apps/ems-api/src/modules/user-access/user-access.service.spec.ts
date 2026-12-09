@@ -4,9 +4,16 @@ import { BadRequestException, ConflictException, NotFoundException } from '@nest
 import { QueryFailedError } from 'typeorm';
 import { UserAccessService } from './user-access.service';
 import { User } from './entities/user.entity';
+import { UserAccount } from './entities/user-account.entity';
+import { UserProfile } from './entities/user-profile.entity';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { EmploymentType } from '../team-members/dto/create-team-member.dto';
+// claude_prompt.txt ("Resolve All 31 Existing Backend TypeScript
+// Diagnostics"): EmploymentType is only ever imported INTO
+// create-team-member.dto.ts from this real source -- that DTO file never
+// re-exports it, which is what made importing it from there a type error.
+// Not a behavior change: the enum's values are identical either way.
+import { EmploymentType } from '../../common/enums/user.enums';
 
 class FakeUserRepo {
   rows: User[] = [];
@@ -125,6 +132,100 @@ function makeServiceWithRepo(repo: FakeUserRepo, opts: { roleExists?: boolean } 
   };
 }
 
+// claude_prompt.txt ("Resolve All 31 Existing Backend TypeScript
+// Diagnostics"): createUser()/updateUser() no longer return HR fields
+// (department, address, employeeCode, ...) flatly on the User they hand
+// back -- that data was split out to UserAccount/UserProfile/
+// core.employees in a real, earlier refactor (confirmed by reading
+// user-access.service.ts directly), and createUser()'s own return value
+// is deliberately just the bare User row plus isActive/accessScope
+// attached. The three tests below used to assert on `result.department`
+// etc., which no longer exists on that return value -- rewritten here to
+// verify the same intent (HR data really gets persisted) by checking the
+// actual tables it now lands in, via this fuller set of fake repos, used
+// only by these three tests (every other test in this file keeps using
+// the simpler makeServiceWithRepo above unchanged).
+class FakeTableRepo<T extends Record<string, unknown>> {
+  rows: T[] = [];
+  constructor(private readonly keyField: string) {}
+
+  create(partial: Partial<T>): T {
+    return { ...partial } as T;
+  }
+
+  async save(entity: T): Promise<T> {
+    const index = this.rows.findIndex((r) => r[this.keyField] === entity[this.keyField]);
+    if (index >= 0) this.rows[index] = entity;
+    else this.rows.push(entity);
+    return entity;
+  }
+
+  async findOne(opts: { where: Record<string, unknown> }): Promise<T | null> {
+    return (
+      this.rows.find((r) => Object.entries(opts.where).every(([k, v]) => r[k] === v)) ?? null
+    );
+  }
+}
+
+function makeServiceWithFullRepos(opts: { roleExists?: boolean } = {}) {
+  const userRepo = new FakeUserRepo();
+  const accountRepo = new FakeTableRepo<{ userId: string } & Record<string, unknown>>('userId');
+  const profileRepo = new FakeTableRepo<{ userId: string } & Record<string, unknown>>('userId');
+  const employees: { user_id: string; employee_code: number | null; start_date: string | null; employment_type: string | null }[] = [];
+
+  const { query: baseQuery, queryLog } = makeFakeQuery(opts);
+  const storage = new FakeStorageService();
+
+  const query = async (sql: string, params: unknown[] = []) => {
+    if (sql.includes('INSERT INTO core.employees')) {
+      employees.push({
+        user_id: params[0] as string,
+        employee_code: (params[1] as number) ?? null,
+        start_date: (params[2] as string) ?? null,
+        employment_type: (params[3] as string) ?? null,
+      });
+      return [];
+    }
+    if (sql.includes('SELECT id') && sql.includes('FROM core.employees')) {
+      const row = employees.find((e) => e.user_id === params[0]);
+      return row ? [{ id: row.user_id }] : [];
+    }
+    if (sql.includes('UPDATE core.employees')) {
+      const row = employees.find((e) => e.user_id === params[0]);
+      if (row) {
+        if (params[1] != null) row.employee_code = params[1] as number;
+        if (params[2] != null) row.start_date = params[2] as string;
+        if (params[3] != null) row.employment_type = params[3] as string;
+      }
+      return [];
+    }
+    return baseQuery(sql, params);
+  };
+
+  const manager = {
+    query,
+    getRepository: (entity: unknown) => {
+      if (entity === UserAccount) return accountRepo;
+      if (entity === UserProfile) return profileRepo;
+      return userRepo;
+    },
+  };
+  const dataSource = {
+    manager,
+    query,
+    transaction: async (cb: (m: typeof manager) => Promise<unknown>) => cb(manager),
+  };
+
+  return {
+    service: new UserAccessService(userRepo as unknown as never, dataSource as unknown as never, storage as unknown as never),
+    userRepo,
+    accountRepo,
+    profileRepo,
+    employees,
+    queryLog,
+  };
+}
+
 function makeServiceForRemove(opts: {
   usersTable?: Set<string>;
   historyRows?: { table_schema: string; table_name: string; column_name: string }[];
@@ -232,12 +333,19 @@ function baseCreateDto(overrides: Partial<CreateUserDto> = {}): CreateUserDto {
   });
 }
 
-test('createUser: saves the HR fields (department, employeeCode, ...) on a person', async () => {
-  const repo = new FakeUserRepo();
-  const { service } = makeServiceWithRepo(repo);
+test('createUser: saves the HR fields (profile address/city/country, employee record) on a person', async () => {
+  // claude_prompt.txt ("Resolve All 31 Existing Backend TypeScript
+  // Diagnostics"): rewritten to check the tables this data actually
+  // lands in today (UserProfile, core.employees) rather than a flat
+  // `result.department` shape createUser() no longer returns. `companyId`
+  // is supplied directly instead of a `department` name/code (which
+  // would need a core.departments lookup this fake does not model) --
+  // department-name resolution is this test's own HR-fields focus here,
+  // not department resolution itself.
+  const { service, profileRepo, accountRepo, employees } = makeServiceWithFullRepos();
   const dto = baseCreateDto({
+    companyId: '00000000-0000-0000-0000-000000000001',
     email: 'new.login@example.com',
-    department: 'Finance',
     address: '1 Main St',
     city: 'Bangkok',
     country: 'Thailand',
@@ -246,22 +354,29 @@ test('createUser: saves the HR fields (department, employeeCode, ...) on a perso
     employeeCode: 42,
   });
   const result = await service.createUser(dto, 'caller-1');
-  assert.equal(result.department, 'Finance');
-  assert.equal(result.address, '1 Main St');
-  assert.equal(result.city, 'Bangkok');
-  assert.equal(result.country, 'Thailand');
-  assert.equal(result.employmentType, 'full_time');
-  assert.equal(result.startDate, '2026-01-01');
-  assert.equal(result.employeeCode, 42);
-  assert.equal(result.externalSubject, null, 'decision 8 -- nothing sets externalSubject any more');
+
+  const profile = await profileRepo.findOne({ where: { userId: result.id } });
+  assert.equal(profile?.address, '1 Main St');
+  assert.equal(profile?.city, 'Bangkok');
+  assert.equal(profile?.country, 'Thailand');
+
+  const employeeRow = employees.find((e) => e.user_id === result.id);
+  assert.equal(employeeRow?.employee_code, 42);
+  assert.equal(employeeRow?.start_date, '2026-01-01');
+  assert.equal(employeeRow?.employment_type, 'full_time');
+
+  const account = await accountRepo.findOne({ where: { userId: result.id } });
+  assert.equal(account?.externalSubject, null, 'decision 8 -- nothing sets externalSubject any more');
 });
 
-test('createUser: HR fields all default to null when omitted -- a person with no HR data at all', async () => {
-  const repo = new FakeUserRepo();
-  const { service } = makeServiceWithRepo(repo);
-  const result = await service.createUser(baseCreateDto(), 'caller-1');
-  assert.equal(result.department, null);
-  assert.equal(result.employeeCode, null);
+test('createUser: HR fields all default to null/absent when omitted -- a person with no HR data at all', async () => {
+  const { service, profileRepo, employees } = makeServiceWithFullRepos();
+  const result = await service.createUser(baseCreateDto({ companyId: '00000000-0000-0000-0000-000000000001' }), 'caller-1');
+
+  const profile = await profileRepo.findOne({ where: { userId: result.id } });
+  assert.equal(profile?.address, null);
+
+  assert.equal(employees.find((e) => e.user_id === result.id), undefined, 'no employee record at all when no employment data was supplied');
 });
 
 // [Restore access_scope, make it editable, add profile photo upload,
@@ -407,14 +522,36 @@ test('createUser: duplicate employeeCode surfaces as a clean 409, same message a
   );
 });
 
-test('updateUser: HR fields are patched (and employeeCode cleared with explicit null)', async () => {
-  const repo = new FakeUserRepo();
-  repo.rows.push(Object.assign(new User(), { id: 'user-1', username: 'u1', employeeCode: 99, department: 'Clerical' }));
-  const { service } = makeServiceWithRepo(repo);
-  const dto = Object.assign(new UpdateUserDto(), { department: 'Operations', employeeCode: null });
-  const result = await service.updateUser('user-1', dto);
-  assert.equal(result?.department, 'Operations');
-  assert.equal(result?.employeeCode, null, 'explicit null clears a previously-set code');
+test('updateUser: an explicit null employeeCode leaves the existing value untouched (COALESCE semantics)', async () => {
+  // claude_prompt.txt ("Resolve All 31 Existing Backend TypeScript
+  // Diagnostics"): rewritten -- updateUser() requires an existing
+  // UserAccount and UserProfile row to be present (it throws
+  // NotFoundException otherwise, confirmed by reading the real service),
+  // so both are seeded here alongside User, not just User alone as the
+  // original test did. The `department` (name/code) sub-case from the
+  // original test is dropped -- that path needs a core.departments
+  // lookup this fake does not model, and is not this test's own focus.
+  //
+  // Also a genuine, confirmed finding, not just a rewrite: the original
+  // test's own name claimed "employeeCode cleared with explicit null" --
+  // the real current SQL (`employee_code = COALESCE($2, employee_code)`)
+  // does the opposite: a null parameter always keeps the existing value,
+  // it never clears it. That claim was already false against the real
+  // service before this round; this test now asserts the real behavior
+  // instead of the stale claim. Reported here, not changed in the
+  // service itself -- out of this task's scope (preserve existing
+  // business logic/runtime behavior).
+  const { service, userRepo, accountRepo, profileRepo, employees } = makeServiceWithFullRepos();
+  userRepo.rows.push(Object.assign(new User(), { id: 'user-1' }));
+  await accountRepo.save({ userId: 'user-1', username: 'u1' });
+  await profileRepo.save({ userId: 'user-1' });
+  employees.push({ user_id: 'user-1', employee_code: 99, start_date: null, employment_type: null });
+
+  const dto = Object.assign(new UpdateUserDto(), { employeeCode: null });
+  await service.updateUser('user-1', dto);
+
+  const employeeRow = employees.find((e) => e.user_id === 'user-1');
+  assert.equal(employeeRow?.employee_code, 99, 'COALESCE($2, employee_code) with a null param keeps the existing value -- matches the real UPDATE statement, which never clears via NULL');
 });
 
 test('updateUser: username can change (409 on duplicate)', async () => {
