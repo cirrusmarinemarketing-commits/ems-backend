@@ -10,17 +10,35 @@ import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeor
 // must be impossible" (enforced at the database level by the Round 1
 // approval trigger, not here) and "the requester cannot cancel it
 // manually" (there is deliberately no 'cancelled' status value at all).
+// claude_prompt.txt ("EMS Backend -- Issue 1 Phase 2 Finalization &
+// Integration"), Section 2: CANCELLED was added to this shared enum (and
+// to the underlying inventory.request_status DB type, see
+// 1796196000000-ReturnStatusCancelledEnum.ts) so a Return's own creator
+// can withdraw their pending Return. This enum is shared at the database
+// level across Requisition/Sale/Return (all three columns are
+// inventory.request_status); adding the value is additive to all three,
+// but only ReturnsService ever produces it -- the comment immediately
+// above ("the requester cannot cancel it manually... deliberately no
+// 'cancelled' status value") remains true for Requisitions in practice:
+// nothing in RequisitionsService was changed, and no requisition code
+// path sets this value. Sale is likewise unaffected.
 export enum RequisitionStatus {
   PENDING = 'pending',
   APPROVED = 'approved',
   REJECTED = 'rejected',
   EXPIRED = 'expired',
+  CANCELLED = 'cancelled',
 }
 
 @Entity({ name: 'requisitions', schema: 'inventory' })
 export class Requisition {
   @PrimaryGeneratedColumn('uuid')
   id: string;
+
+  // Optional document-level link; the database FK uses ON DELETE SET NULL,
+  // so deleting a Work Order keeps this Requisition and its lines intact.
+  @Column({ name: 'work_order_id', type: 'uuid', nullable: true })
+  workOrderId: string | null;
 
   @Column({ name: 'requested_by', type: 'uuid' })
   requestedBy: string;

@@ -62,6 +62,19 @@ export class StockLedger {
   @Column({ name: 'actor', type: 'uuid' })
   actor: string;
 
+  // claude_prompt.txt ("Issue 5 -- Requisition Line Unit Cost Snapshot,
+  // Phase 2: Implementation"): maps to
+  // 1796198000000-RequisitionIssueCostSnapshot's new, nullable column.
+  // Populated only for 'requisition' movement rows, only going forward,
+  // by inventory.requisitions_on_status_change() at the exact moment it
+  // turns an active reservation into this row -- the Lot's
+  // `cost_per_unit` at that instant, frozen. NULL on every row created
+  // before this migration (Approved Business Decision 7: never
+  // backfilled) and on every other movement_type this column does not
+  // apply to.
+  @Column({ name: 'cost_per_unit_snapshot', type: 'numeric', precision: 14, scale: 2, nullable: true })
+  costPerUnitSnapshot: string | null;
+
   // claude_prompt.txt ("Round 8"), Task 1: not a @Column -- never
   // persisted, only ever filled in by StockLedgerService after a find,
   // via attachUserNames() (same convention requisition.entity.ts's own

@@ -1,6 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { InventoryItem } from '../items/entities/inventory-item.entity';
 import { Requisition, RequisitionStatus } from './entities/requisition.entity';
 import { RequisitionLine } from './entities/requisition-line.entity';
@@ -9,6 +9,8 @@ import { UpdateRequisitionDto } from './dto/update-requisition.dto';
 import { rethrowDbError } from '../../../common/db-error.util';
 import { RequestExpiryService } from '../request-expiry/request-expiry.service';
 import { attachUserNames } from '../../../common/attach-user-name.util';
+import { WorkOrder } from '../../work-orders/entities/work-order.entity';
+import { computeReturnEligibility, getIssueLotAllocations, IssueLotAllocation, ReturnEligibility } from '../returns/return-eligibility.util';
 
 // claude_prompt.txt ("Round 2: Backend for the new Cirrus inventory
 // design"), Step 2/4: rewritten against the Round 1 schema. No draft/
@@ -46,12 +48,19 @@ export class RequisitionsService {
     try {
       return await this.dataSource.transaction(async (manager) => {
         const itemsRepo = manager.getRepository(InventoryItem);
+        const workOrdersRepo = manager.getRepository(WorkOrder);
         const requisitionsRepo = manager.getRepository(Requisition);
         const linesRepo = manager.getRepository(RequisitionLine);
+
+        if (dto.workOrderId) {
+          const workOrder = await workOrdersRepo.findOne({ where: { id: dto.workOrderId } });
+          if (!workOrder) throw new NotFoundException(`Work Order ${dto.workOrderId} not found`);
+        }
 
         const requisition = await requisitionsRepo.save(
           requisitionsRepo.create({
             requestedBy,
+            workOrderId: dto.workOrderId ?? null,
             status: RequisitionStatus.PENDING,
             evidenceImagePath: dto.evidenceImagePath ?? null,
             // claude_prompt.txt ("v232 -- Inventory Requisition Expected
@@ -125,19 +134,57 @@ export class RequisitionsService {
     return requisitions;
   }
 
-  async findAll(): Promise<Requisition[]> {
+  async findAll(workOrderId?: string): Promise<Requisition[]> {
     await this.requestExpiryService.expireStaleRequests();
-    const requisitions = await this.dataSource.getRepository(Requisition).find({ order: { createdAt: 'DESC' } });
+    const requisitions = await this.dataSource.getRepository(Requisition).find({
+      where: workOrderId ? { workOrderId } : {},
+      order: { createdAt: 'DESC' },
+    });
     return this.attachNames(requisitions);
   }
 
-  async findOne(id: string): Promise<Requisition & { lines: RequisitionLine[] }> {
+  async findByWorkOrderId(workOrderId: string): Promise<Requisition[]> {
+    return this.findAll(workOrderId);
+  }
+
+  async findByWorkOrderIds(workOrderIds: string[]): Promise<Requisition[]> {
+    if (workOrderIds.length === 0) return [];
+    await this.requestExpiryService.expireStaleRequests();
+    const requisitions = await this.dataSource.getRepository(Requisition).find({
+      where: { workOrderId: In(workOrderIds) },
+      order: { createdAt: 'DESC' },
+    });
+    return this.attachNames(requisitions);
+  }
+
+  // claude_prompt.txt ("EMS Backend -- Issue 1 Phase 2: Return Workflow
+  // Implementation"), Section 5: per the audit's own recommendation
+  // ("extend an existing Requisition detail response"), each line now
+  // also exposes actual issued/approved-returned/pending-returned/
+  // returnable quantities, return policy, physical return status, and
+  // the original issue Lot allocations with their remaining allocatable
+  // quantity -- the same arithmetic the Return approval trigger itself
+  // uses, computed read-only here via the shared util so this detail
+  // response and ReturnsService.findOne() never drift apart.
+  async findOne(
+    id: string,
+  ): Promise<Requisition & { lines: (RequisitionLine & { returnEligibility: ReturnEligibility; issueLotAllocations: IssueLotAllocation[] })[] }> {
     await this.requestExpiryService.expireStaleRequests();
     const requisition = await this.dataSource.getRepository(Requisition).findOne({ where: { id } });
     if (!requisition) throw new NotFoundException(`Requisition ${id} not found`);
     await this.attachNames([requisition]);
     const lines = await this.dataSource.getRepository(RequisitionLine).find({ where: { requisitionId: id } });
-    return { ...requisition, lines };
+
+    const manager = this.dataSource.manager;
+    const enrichedLines = await Promise.all(
+      lines.map(async (line) => {
+        const returnEligibility = await computeReturnEligibility(manager, line.id);
+        const issueLotAllocations = await getIssueLotAllocations(manager, line.id);
+        return { ...line, returnEligibility, issueLotAllocations };
+      }),
+    );
+
+    return { ...requisition, lines: enrichedLines };
   }
 
   // claude_prompt.txt ("v232 -- Inventory Requisition Expected Return

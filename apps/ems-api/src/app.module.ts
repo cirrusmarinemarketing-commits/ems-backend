@@ -12,10 +12,6 @@ import { WorkOrderModule } from './modules/work-orders/work-orders.module';
 import { ProjectWorkOrdersModule } from './modules/project-work-orders/project-work-orders.module';
 import { WorkTypesModule } from './modules/work-types/work-types.module';
 import { TechnicianReportModule } from './modules/technician-reports/technician-reports.module';
-// claude_prompt.txt ("Fix the backend boot error"): commented out -- see
-// inventory_new.md v2 for why (job-parts depends on inventory submodules
-// removed/rewritten for the new design).
-// import { JobPartModule } from './modules/job-parts/job-parts.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { TimeEntryModule } from './modules/time-tracking/time-tracking.module';
 import { AttendanceRecordModule } from './modules/attendance/attendance.module';
@@ -123,7 +119,6 @@ function requireDbConfig(config: ConfigService, key: string): string {
     ProjectWorkOrdersModule,
     WorkTypesModule,
     TechnicianReportModule,
-    // JobPartModule,
     InventoryModule,
     TimeEntryModule,
     AttendanceRecordModule,

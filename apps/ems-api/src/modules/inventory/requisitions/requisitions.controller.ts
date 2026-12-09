@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { RequisitionsService } from './requisitions.service';
 import { CreateRequisitionDto } from './dto/create-requisition.dto';
 import { UpdateRequisitionDto } from './dto/update-requisition.dto';
@@ -7,6 +7,7 @@ import { PermissionGuard } from '../../auth/guards/permission.guard';
 import { RequirePermission } from '../../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../../auth/decorators/current-user.decorator';
 import { User } from '../../user-access/entities/user.entity';
+import { RequisitionsQueryDto } from './dto/requisitions-query.dto';
 
 // claude_prompt.txt ("Round 2: Backend for the new Cirrus inventory
 // design"), Step 2/4: rewritten for the Round 1 design. No submit/issue/
@@ -35,8 +36,8 @@ export class RequisitionsController {
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('requisitions.read')
   @Get()
-  findAll() {
-    return this.service.findAll();
+  findAll(@Query() query: RequisitionsQueryDto) {
+    return this.service.findAll(query.workOrderId);
   }
 
   @UseGuards(JwtAuthGuard, PermissionGuard)

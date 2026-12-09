@@ -15,6 +15,7 @@ import { DamagedItemsService } from '../damaged-items/damaged-items.service';
 import { DamagedItem, DamagedItemStatus } from '../damaged-items/entities/damaged-item.entity';
 import { DamagedItemStatusHistory } from '../damaged-items/entities/damaged-item-status-history.entity';
 import { StockLedger } from '../stock-ledger/entities/stock-ledger.entity';
+import { PermissionsService } from '../../auth/permissions.service';
 
 // claude_prompt.txt ("Implementation Task -- Add `container_only`
 // Inventory Return Policy"), Section 7: exercises the real
@@ -67,6 +68,16 @@ const FK = {
   adminUserId: '0a014319-191c-47cf-97a5-a1a173c201b7',
 };
 
+// claude_prompt.txt ("EMS Backend -- Issue 1 Phase 2: Return Workflow
+// Implementation"): ReturnsService.approveReturn() now rejects
+// self-approval. This file's own tests are about container_only
+// quantity/condition behavior, not authorization, so approval here uses
+// a second, real seeded user distinct from FK.adminUserId (the creator
+// throughout this file) purely to keep exercising what this file is
+// actually testing, rather than tripping the new, unrelated self-approval
+// rule.
+let reviewerUserId: string;
+
 function uniquePartCode(): string {
   return 'V232X' + randomUUID().replace(/-/g, '').slice(0, 9).toUpperCase();
 }
@@ -90,9 +101,22 @@ before(async () => {
   }
   itemService = new InventoryItemService(dataSource.getRepository(InventoryItem), dataSource);
   const requestExpiryService = new RequestExpiryService(dataSource);
+  const permissionsService = new PermissionsService(dataSource);
   requisitionsService = new RequisitionsService(dataSource, requestExpiryService);
-  returnsService = new ReturnsService(dataSource, requestExpiryService);
+  returnsService = new ReturnsService(dataSource, requestExpiryService, permissionsService);
   damagedItemsService = new DamagedItemsService(dataSource);
+
+  // See return-workflow-phase2.integration.spec.ts's own before() comment:
+  // this scratch DB's seed data has zero users assigned to Manager/Owner;
+  // the one real seeded Admin user (distinct from FK.adminUserId, which
+  // actually holds 'Sales Marketing') is used as the reviewer instead.
+  const [reviewerRow] = await dataSource.query(
+    `SELECT u.id FROM core.users u JOIN core.user_roles ur ON ur.user_id = u.id
+     JOIN core.roles r ON r.id = ur.role_id WHERE r.name = 'Admin' AND u.id <> $1 LIMIT 1`,
+    [FK.adminUserId],
+  );
+  reviewerUserId = reviewerRow?.id;
+  if (!reviewerUserId) throw new Error('Expected a seeded Admin user distinct from FK.adminUserId');
 });
 
 after(async () => {
@@ -144,7 +168,7 @@ async function submitAndApproveReturn(requisitionLineId: string, quantity: numbe
     { lines: [{ requisitionLineId, quantity, condition, remark }] } as never,
     FK.adminUserId,
   ))!;
-  return returnsService.approveReturn(created.return.id, FK.adminUserId);
+  return returnsService.approveReturn(created.return.id, reviewerUserId);
 }
 
 async function stockLedgerCount(partId: string): Promise<number> {
@@ -241,7 +265,15 @@ test('container_only: a quantity greater than the issued quantity is rejected', 
     () => submitAndApproveReturn(requisitionLineId, 30, ReturnLineCondition.GOOD),
     (err: { status?: number; message?: string }) => {
       assert.equal(err.status, 400);
-      assert.match(err.message ?? '', /cannot exceed the issued quantity/);
+      // claude_prompt.txt ("EMS Backend -- Issue 1 Phase 2: Return
+      // Workflow Implementation"): this is now rejected at CREATION
+      // (return_lines_validate_capacity), not approval -- the new
+      // capacity-reservation trigger's own message text, not the
+      // approval trigger's. The underlying behavior (rejected) is
+      // unchanged; only the message and the point of rejection moved
+      // earlier, per this round's own "reserves quantities for valid
+      // pending returns" requirement.
+      assert.match(err.message ?? '', /Container return quantity cannot exceed the actual issued quantity/);
       return true;
     },
   );
@@ -254,7 +286,9 @@ test('container_only: a second Return Request against the same issued line is re
     () => submitAndApproveReturn(requisitionLineId, 5, ReturnLineCondition.GOOD),
     (err: { status?: number; message?: string }) => {
       assert.equal(err.status, 400);
-      assert.match(err.message ?? '', /already been settled by a prior approved return/);
+      // Rejected at creation now (the slot is already used by the prior
+      // approved return) -- see this file's own comment above.
+      assert.match(err.message ?? '', /already been used or is reserved by a pending return/);
       return true;
     },
   );
@@ -358,7 +392,7 @@ test('container_only + lost: the submitted remark is preserved as the record of 
     { lines: [{ requisitionLineId, quantity: 20, condition: ReturnLineCondition.LOST, remark: remarkText }] } as never,
     FK.adminUserId,
   ))!;
-  await returnsService.approveReturn(created.return.id, FK.adminUserId);
+  await returnsService.approveReturn(created.return.id, reviewerUserId);
   const [{ remark }]: { remark: string | null }[] = await dataSource.query(
     `SELECT remark FROM inventory.return_lines WHERE id = $1`,
     [created.lines[0].id],
@@ -389,7 +423,9 @@ test('container_only: all three conditions settle the return obligation -- a sec
       () => submitAndApproveReturn(requisitionLineId, 5, ReturnLineCondition.GOOD),
       (err: { status?: number; message?: string }) => {
         assert.equal(err.status, 400);
-        assert.match(err.message ?? '', /already been settled by a prior approved return/);
+        // Rejected at creation now -- see the earlier similarly-named
+        // test's own comment in this file for why.
+        assert.match(err.message ?? '', /already been used or is reserved by a pending return/);
         return true;
       },
       `condition=${condition} must still reject a second request after approval`,
@@ -412,14 +448,32 @@ test('container_only: the existing damaged-remark requirement is still enforced 
 test('regression (full): full-return validation and stock-credit behavior unchanged', { skip: SKIP }, async () => {
   const { item, requisitionLineId } = await issueItem(ReturnPolicy.FULL, 25);
   const before = await stockLedgerCount(item.id);
+  const underQuantity = (await returnsService.createReturn(
+    { lines: [{ requisitionLineId, quantity: 10, condition: ReturnLineCondition.GOOD }] } as never,
+    FK.adminUserId,
+  ))!;
   await assert.rejects(
-    () => submitAndApproveReturn(requisitionLineId, 10, ReturnLineCondition.GOOD),
+    () => returnsService.approveReturn(underQuantity.return.id, reviewerUserId),
     (err: { status?: number; message?: string }) => {
       assert.equal(err.status, 400);
-      assert.match(err.message ?? '', /must be returned in full, in one request/);
+      // Full's exact-equality requirement is still rejected, now at
+      // approval (deferred from creation -- see
+      // 1796195000000-ReturnWorkflowPhase2.ts's own top comment for why
+      // a multi-line full return cannot be exact-equality-checked
+      // per-row at creation); the message text changed, the rejection
+      // did not.
+      assert.match(err.message ?? '', /must be returned in full \(actual issued quantity\), in one request/);
       return true;
     },
   );
+  // claude_prompt.txt ("EMS Backend -- Issue 1 Phase 2: Return Workflow
+  // Implementation"): the failed approval above rolled back, so
+  // underQuantity's own return is still 'pending' and still holds full's
+  // one reservation slot (reserved at creation, per this round's own
+  // design) -- it must be explicitly rejected before a corrected retry
+  // can be created, exactly as a real user correcting a mistaken amount
+  // would need to.
+  await returnsService.rejectReturn(underQuantity.return.id, reviewerUserId);
   const approved = await submitAndApproveReturn(requisitionLineId, 25, ReturnLineCondition.GOOD);
   assert.equal(approved.status, 'approved');
   assert.equal(await stockLedgerCount(item.id), before + 1, 'a good-condition full return still credits stock, exactly as before this feature');
@@ -441,7 +495,10 @@ test('regression (partial): cumulative partial-return behavior unchanged', { ski
     () => submitAndApproveReturn(requisitionLineId, 10, ReturnLineCondition.GOOD),
     (err: { status?: number; message?: string }) => {
       assert.equal(err.status, 400);
-      assert.match(err.message ?? '', /would exceed the quantity originally issued/);
+      // Rejected at creation now (the capacity check runs there too) --
+      // the message text changed to reflect "actually issued" instead
+      // of "originally issued," per this round's own basis change.
+      assert.match(err.message ?? '', /would exceed the quantity actually issued or already reserved/);
       return true;
     },
   );

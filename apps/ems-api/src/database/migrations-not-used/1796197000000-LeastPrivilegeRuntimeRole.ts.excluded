@@ -1,0 +1,238 @@
+import { MigrationInterface, QueryRunner } from 'typeorm';
+
+// claude_prompt.txt ("EMS Backend -- Issue 1 Phase 2: One-Pass Audit,
+// Remediation & Completion"), Section 2 ("Database Security"): this
+// application currently connects as the Postgres `postgres` superuser
+// (confirmed directly against ems-backend/.env) -- every module, not
+// only Returns, runs with unrestricted DDL/role-management/cross-database
+// privilege. That is the real finding behind the immediately preceding
+// round's own Section 1 conclusion that `app.return_delegate_authorized`
+// "cannot be a database security boundary": a session holding the app's
+// own credentials already holds maximal privilege, so no PL/pgSQL
+// trigger logic can add anything the connection itself doesn't already
+// defeat.
+//
+// This migration provisions a NEW, separate, least-privilege runtime
+// role -- it does not touch, rename, or revoke anything from the
+// existing `postgres` role, which remains available (and necessary) for
+// running migrations (DDL: CREATE/ALTER/DROP TABLE/TYPE/FUNCTION/TRIGGER)
+// and any other administrative task. The new role is for the running
+// application's OWN day-to-day DML traffic only.
+//
+// Privilege boundary chosen, and why it is "least privilege" here
+// specifically (not a generic DML-everywhere grant):
+// - NOSUPERUSER, NOCREATEDB, NOCREATEROLE, NOREPLICATION, NOBYPASSRLS --
+//   none of the capabilities that make `postgres` dangerous if these
+//   credentials ever leak.
+// - No access to any OTHER database on this Postgres instance, and no
+//   grant on the pre-existing, explicitly unrelated `stock_app` schema
+//   (confirmed, by direct grep across every migration in this
+//   repository, to be a different, superseded legacy application's own
+//   schema that ems-api's own code never reads from or writes to --
+//   see 1796184000000-RequisitionExpectedReturnDate.ts's own comment).
+// - DML (SELECT/INSERT/UPDATE/DELETE) + sequence USAGE, scoped to the
+//   platform's own real schemas -- enumerated below from the single
+//   canonical source, `database/schema.sql` (repo root)'s own
+//   `CREATE SCHEMA` statements (confirmed by this README's own "15
+//   schemas, 78 tables" claim matching exactly). An earlier draft of
+//   this list was built instead by grepping every schema-qualified
+//   SQL identifier across migration files, which produced two false
+//   positives this round caught and corrected by direct verification
+//   (not assumed): `payroll` and `safety` are not real Postgres schemas
+//   at all -- they are `core.permissions.code` *permission-code*
+//   prefixes (`'payroll.create'`, `'safety.read'`, following this
+//   app's own `module.action` naming convention), which the naive grep
+//   could not distinguish from an actual `schema.table` reference, and
+//   confirmed missing entirely when `GRANT USAGE ON SCHEMA payroll`
+//   failed outright against a real scratch database. The same process
+//   also caught two real schemas the grep had silently missed
+//   (`accounting`, `performance` -- the latter backing
+//   `performance.kpi_goals`, read by this app's own `kpi` module, and
+//   confirmed missing only because a cross-schema integration test for
+//   it failed with `permission denied for schema performance` when
+//   actually run under this role).
+// - Deliberately NOT narrowed further, to individual tables: confirmed,
+//   by grep, that zero trigger function in this schema uses `SECURITY
+//   DEFINER` -- every trigger (FIFO reservation, approval validation,
+//   stock ledger posting, damaged-item creation, the Return capacity/
+//   approval triggers this Phase 2 work added, etc.) therefore executes
+//   with the privileges of whichever role issued the triggering
+//   statement, not the table owner's. A table-by-table grant list would
+//   have to perfectly enumerate every table any trigger might touch
+//   transitively, which is fragile and would silently break the next
+//   migration that adds a new trigger side-effect. Schema-wide DML,
+//   with zero DDL, is the defensible boundary: this role can read and
+//   write exactly the data this application's own code and triggers
+//   already touch, and nothing structural (schema, type, function,
+//   trigger, role, or any other application's data).
+// - `ALTER DEFAULT PRIVILEGES ... FOR ROLE postgres` is set per schema so
+//   a FUTURE migration's new table is automatically covered without
+//   that migration having to remember to grant to this role too --
+//   migrations in this repository run as `postgres`, so privileges are
+//   captured for objects *that role* creates.
+//
+// Password handling (the task's own explicit instruction: "without
+// embedding passwords in source code or migrations"): this migration
+// creates the role WITH LOGIN but issues no PASSWORD clause at all --
+// Postgres leaves such a role's password NULL, meaning password
+// authentication for it is disabled until a deployer separately runs
+// `ALTER ROLE cirrus_app_runtime WITH PASSWORD '<secret>';` using their
+// own secret-management process, outside of version control. See
+// DEPLOYMENT.md (added alongside this migration) for the exact deployment
+// sequence, and Section 2 of the Phase 2 completion report for why full
+// isolation (actually switching DB_USERNAME in a live environment)
+// remains a deployment action this execution cannot perform by itself.
+// Exactly the 15 schemas database/schema.sql's own CREATE SCHEMA
+// statements declare -- the platform's complete, canonical schema list.
+const APP_SCHEMAS = [
+  'accounting', 'assets', 'automation', 'core', 'crm', 'documents',
+  'fleet', 'hr', 'inventory', 'operations', 'performance', 'portal',
+  'procurement', 'projects', 'sales',
+];
+
+const ROLE_NAME = 'cirrus_app_runtime';
+
+export class LeastPrivilegeRuntimeRole1796197000000 implements MigrationInterface {
+  name = 'LeastPrivilegeRuntimeRole1796197000000';
+
+  public async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(`
+      DO $$
+      BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${ROLE_NAME}') THEN
+          CREATE ROLE ${ROLE_NAME} WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT;
+        END IF;
+      END
+      $$;
+    `);
+
+    // current_database() rather than a hardcoded 'cirrus_db' literal --
+    // this migration runs unmodified against the live database, every
+    // scratch database this round's testing creates, and any future
+    // environment, without ever naming a specific database.
+    await queryRunner.query(`
+      DO $$
+      BEGIN
+        EXECUTE format('GRANT CONNECT ON DATABASE %I TO ${ROLE_NAME}', current_database());
+      END
+      $$;
+    `);
+    await queryRunner.query(`GRANT USAGE ON SCHEMA public TO ${ROLE_NAME};`);
+
+    // claude_prompt.txt (Section 2): grants are only issued for a schema
+    // that actually exists at migration-run time -- confirmed by direct
+    // testing (not assumed) that the schema-qualified identifiers a grep
+    // across every migration's own DDL surfaces (the APP_SCHEMAS list
+    // above) do not all correspond to a schema any migration in this
+    // repository actually creates: `payroll` in particular is referenced
+    // by application code and by at least one migration's own SQL, but
+    // the schema itself does not exist in the current schema dump this
+    // round tested against -- it must be created ad hoc, outside any
+    // migration this repository currently has. Rather than fail this
+    // migration (and therefore every migration after it) over an
+    // environment gap unrelated to this task's own scope, each schema is
+    // checked for existence first and silently-but-visibly skipped (via
+    // RAISE NOTICE, printed in the migration's own output) if absent --
+    // granting on a schema that does not yet exist is simply a no-op
+    // here, not an error, and this migration can be re-run later (it is
+    // idempotent) once/if that schema is created to pick up the grant.
+    const existing: { nspname: string }[] = await queryRunner.query(
+      `SELECT nspname FROM pg_namespace WHERE nspname = ANY($1::text[])`,
+      [APP_SCHEMAS],
+    );
+    const existingSet = new Set(existing.map((r) => r.nspname));
+    const missing = APP_SCHEMAS.filter((s) => !existingSet.has(s));
+    if (missing.length > 0) {
+      console.warn(`LeastPrivilegeRuntimeRole: skipping grants for schema(s) not present in this database: ${missing.join(', ')}`);
+    }
+
+    for (const schema of APP_SCHEMAS) {
+      if (!existingSet.has(schema)) continue;
+      await queryRunner.query(`GRANT USAGE ON SCHEMA ${schema} TO ${ROLE_NAME};`);
+      await queryRunner.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${schema} TO ${ROLE_NAME};`);
+      await queryRunner.query(`GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${schema} TO ${ROLE_NAME};`);
+      await queryRunner.query(`GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA ${schema} TO ${ROLE_NAME};`);
+      await queryRunner.query(`
+        ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA ${schema}
+          GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO ${ROLE_NAME};
+      `);
+      await queryRunner.query(`
+        ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA ${schema}
+          GRANT USAGE, SELECT ON SEQUENCES TO ${ROLE_NAME};
+      `);
+      await queryRunner.query(`
+        ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA ${schema}
+          GRANT EXECUTE ON FUNCTIONS TO ${ROLE_NAME};
+      `);
+    }
+  }
+
+  public async down(queryRunner: QueryRunner): Promise<void> {
+    // Revokes every grant this migration made, then drops the role --
+    // safe to run even if a deployer has since set a password on it
+    // (DROP ROLE does not require knowing the password). Does NOT touch
+    // `postgres` or any other pre-existing role.
+    //
+    // claude_prompt.txt (Section 5, "Restricted runtime DB role
+    // permissions"): confirmed directly, by reverting this migration
+    // against one scratch database while a second scratch database on
+    // the SAME Postgres cluster still held this role's grants, that
+    // `DROP ROLE` is a genuinely cluster-wide operation in Postgres --
+    // roles are not scoped to one database, so this role's final DROP
+    // step can fail with "role ... cannot be dropped because some
+    // objects depend on it" if ANY other database on the same cluster
+    // still grants anything to it, even after this database's own
+    // REVOKE loop below has fully run. This is not a bug in this
+    // migration's own logic (confirmed: reverting the *other* database
+    // first, then retrying here, succeeds cleanly) -- it is an inherent
+    // property of Postgres role semantics that a single database's
+    // migration cannot control. The catch below turns Postgres's own
+    // cryptic error into an actionable one rather than leaving it raw.
+    const existing: { nspname: string }[] = await queryRunner.query(
+      `SELECT nspname FROM pg_namespace WHERE nspname = ANY($1::text[])`,
+      [APP_SCHEMAS],
+    );
+    const existingSet = new Set(existing.map((r) => r.nspname));
+
+    for (const schema of APP_SCHEMAS) {
+      if (!existingSet.has(schema)) continue;
+      await queryRunner.query(`ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA ${schema} REVOKE ALL ON TABLES FROM ${ROLE_NAME};`);
+      await queryRunner.query(`ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA ${schema} REVOKE ALL ON SEQUENCES FROM ${ROLE_NAME};`);
+      await queryRunner.query(`ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA ${schema} REVOKE ALL ON FUNCTIONS FROM ${ROLE_NAME};`);
+      await queryRunner.query(`REVOKE ALL ON ALL TABLES IN SCHEMA ${schema} FROM ${ROLE_NAME};`);
+      await queryRunner.query(`REVOKE ALL ON ALL SEQUENCES IN SCHEMA ${schema} FROM ${ROLE_NAME};`);
+      await queryRunner.query(`REVOKE ALL ON ALL FUNCTIONS IN SCHEMA ${schema} FROM ${ROLE_NAME};`);
+      await queryRunner.query(`REVOKE USAGE ON SCHEMA ${schema} FROM ${ROLE_NAME};`);
+    }
+    await queryRunner.query(`REVOKE USAGE ON SCHEMA public FROM ${ROLE_NAME};`);
+    await queryRunner.query(`
+      DO $$
+      BEGIN
+        EXECUTE format('REVOKE CONNECT ON DATABASE %I FROM ${ROLE_NAME}', current_database());
+      END
+      $$;
+    `);
+    try {
+      await queryRunner.query(`
+        DO $$
+        BEGIN
+          IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${ROLE_NAME}') THEN
+            DROP ROLE ${ROLE_NAME};
+          END IF;
+        END
+        $$;
+      `);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/cannot be dropped because some objects depend on it/i.test(message)) {
+        throw new Error(
+          `LeastPrivilegeRuntimeRole.down(): this database's own grants to "${ROLE_NAME}" were revoked successfully, ` +
+          `but DROP ROLE failed because roles are cluster-wide in Postgres -- another database on this same Postgres ` +
+          `cluster still grants something to "${ROLE_NAME}". Revert this migration on that other database first (or ` +
+          `otherwise revoke its remaining grants there), then retry here. Original error: ${message}`,
+        );
+      }
+      throw error;
+    }
+  }
+}
