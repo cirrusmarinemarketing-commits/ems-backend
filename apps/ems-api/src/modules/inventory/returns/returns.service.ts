@@ -153,8 +153,16 @@ export class ReturnsService {
 
   private async attachNames(returns: Return[]): Promise<Return[]> {
     const manager = this.dataSource.manager;
-    await attachUserNames(manager, returns, (r) => r.returnedBy, (r, name) => (r.returnedByName = name));
-    await attachUserNames(manager, returns, (r) => r.reviewedBy, (r, name) => (r.reviewedByName = name));
+    await attachUserNames(
+      manager, returns, (r) => r.returnedBy,
+      (r, name) => (r.returnedByName = name),
+      (r, nickname) => (r.returnedByNickname = nickname),
+    );
+    await attachUserNames(
+      manager, returns, (r) => r.reviewedBy,
+      (r, name) => (r.reviewedByName = name),
+      (r, nickname) => (r.reviewedByNickname = nickname),
+    );
     return returns;
   }
 

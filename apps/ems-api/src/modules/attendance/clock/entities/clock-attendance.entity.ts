@@ -22,6 +22,10 @@ export class ClockAttendance {
   // unchanged.
   employeeName: string;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as employeeName above.
+  employeeNickname: string | null;
+
   @Column({ name: 'clock_type', type: 'varchar' })
   clockType: string;
 
@@ -92,6 +96,7 @@ export class ClockAttendance {
       employeeId: this.employeeId,
       userId: this.userId,
       employeeName: this.employeeName,
+      employeeNickname: this.employeeNickname,
       clockType: this.clockType,
       timestamp: this.timestamp,
       workingScheduleId: this.workingScheduleId,

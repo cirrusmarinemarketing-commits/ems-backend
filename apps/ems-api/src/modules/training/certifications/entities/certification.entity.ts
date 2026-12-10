@@ -19,6 +19,10 @@ export class Certification {
   // is nullable, so this can come back null in that case.
   memberName: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as memberName above.
+  memberNickname: string | null;
+
   @Column({ name: 'cert_name', type: 'text' })
   certName: string;
 

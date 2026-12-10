@@ -17,6 +17,7 @@ export class TrainingRecordService {
       rows,
       (r) => r.trainerId,
       (r, name) => (r.trainerName = name),
+      (r, nickname) => (r.trainerNickname = nickname),
     );
   }
 

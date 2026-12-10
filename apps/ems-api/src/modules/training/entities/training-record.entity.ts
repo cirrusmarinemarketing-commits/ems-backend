@@ -32,6 +32,10 @@ export class TrainingRecord {
   // same as now when trainerId is null.
   trainerName: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as trainerName above.
+  trainerNickname: string | null;
+
   @Column({ name: 'scheduled_date', type: 'date' })
   scheduledDate: string;
 

@@ -22,6 +22,10 @@ export class ToolCheckout {
   // borrowerId is nullable, so this can come back null in that case.
   borrowerName: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as borrowerName above, same nullability.
+  borrowerNickname: string | null;
+
   @Column({ name: 'issued_by_id', type: 'uuid', nullable: true })
   issuedById: string | null;
 

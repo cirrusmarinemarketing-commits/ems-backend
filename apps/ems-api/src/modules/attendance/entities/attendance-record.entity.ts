@@ -10,6 +10,10 @@ export class AttendanceRecord {
 
   employeeName: string;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as employeeName above.
+  employeeNickname: string | null;
+
   @Column({ name: 'date', type: 'date' })
   date: string;
 

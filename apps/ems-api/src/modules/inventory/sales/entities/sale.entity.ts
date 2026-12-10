@@ -26,6 +26,10 @@ export class Sale {
   // requisition.entity.ts's requestedByName for the same convention.
   createdByName: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as createdByName above.
+  createdByNickname: string | null;
+
   @Column({ name: 'customer_name', type: 'text' })
   customerName: string;
 
@@ -43,6 +47,10 @@ export class Sale {
   reviewedBy: string | null;
 
   reviewedByName: string | null;
+
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as reviewedByName above.
+  reviewedByNickname: string | null;
 
   @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
   reviewedAt: Date | null;

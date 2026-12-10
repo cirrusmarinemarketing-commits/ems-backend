@@ -35,7 +35,7 @@ export class StockLedgerService {
       skip: (page - 1) * limit,
       take: limit,
     });
-    await attachUserNames(this.repository.manager, data, (r) => r.actor, (r, name) => (r.actorName = name));
+    await attachUserNames(this.repository.manager, data, (r) => r.actor, (r, name) => (r.actorName = name), (r, nickname) => (r.actorNickname = nickname));
 
     return {
       data,
@@ -51,7 +51,7 @@ export class StockLedgerService {
   async findOne(id: string): Promise<StockLedger> {
     const ledger = await this.repository.findOne({ where: { id } });
     if (!ledger) throw new NotFoundException(`Stock ledger ${id} not found`);
-    await attachUserNames(this.repository.manager, [ledger], (r) => r.actor, (r, name) => (r.actorName = name));
+    await attachUserNames(this.repository.manager, [ledger], (r) => r.actor, (r, name) => (r.actorName = name), (r, nickname) => (r.actorNickname = nickname));
     return ledger;
   }
 }

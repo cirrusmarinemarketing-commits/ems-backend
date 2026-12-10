@@ -17,6 +17,7 @@ export class ExpenseClaimService {
       rows,
       (r) => r.submitterId,
       (r, name) => (r.submitterName = name),
+      (r, nickname) => (r.submitterNickname = nickname),
     );
   }
 

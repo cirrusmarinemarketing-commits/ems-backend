@@ -36,6 +36,10 @@ export class Lot {
 
   receiverName: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as receiverName above.
+  receiverNickname: string | null;
+
   @Column({ name: 'received_at', type: 'timestamptz' })
   receivedAt: Date;
 
@@ -49,6 +53,10 @@ export class Lot {
   updatedBy: string | null;
 
   editorName: string | null;
+
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as editorName above.
+  editorNickname: string | null;
 
   @Column({ name: 'updated_at', type: 'timestamptz', nullable: true })
   updatedAt: Date | null;

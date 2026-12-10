@@ -23,6 +23,10 @@ export class PayrollRecord {
   // change (none, live data is empty).
   employeeName: string;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as employeeName above.
+  employeeNickname: string | null;
+
   @Column({ name: 'department', type: 'text', nullable: true })
   department: string | null;
 

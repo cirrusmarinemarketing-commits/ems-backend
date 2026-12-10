@@ -49,6 +49,10 @@ export class Requisition {
   // submitterName already uses).
   requestedByName: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as requestedByName above.
+  requestedByNickname: string | null;
+
   @Column({
     type: 'enum',
     enum: RequisitionStatus,
@@ -60,6 +64,10 @@ export class Requisition {
   reviewedBy: string | null;
 
   reviewedByName: string | null;
+
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as reviewedByName above.
+  reviewedByNickname: string | null;
 
   @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
   reviewedAt: Date | null;

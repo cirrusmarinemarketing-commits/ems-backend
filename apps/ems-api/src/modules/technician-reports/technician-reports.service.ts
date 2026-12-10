@@ -73,6 +73,7 @@ export class TechnicianReportService {
       rows,
       (r) => r.technicianId,
       (r, name) => (r.technicianName = name),
+      (r, nickname) => (r.technicianNickname = nickname),
     );
   }
 

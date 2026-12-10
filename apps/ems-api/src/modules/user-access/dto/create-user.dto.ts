@@ -10,6 +10,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   Min,
   MinLength,
 } from 'class-validator';
@@ -49,6 +50,16 @@ export class CreateUserDto {
   @IsOptional()
   @IsString()
   phone?: string;
+
+  // [Add Nickname to Existing User Profile Create/Update Workflow,
+  // claude_prompt.txt] core.user_profiles.nickname VARCHAR(100) NULL --
+  // same optional/nullable-on-create convention as departmentId/accessScope
+  // above. Omitted or null both persist as NULL (see createUser()'s
+  // `dto.nickname ?? null`).
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  nickname?: string | null;
 
   @IsOptional()
   @IsBoolean()

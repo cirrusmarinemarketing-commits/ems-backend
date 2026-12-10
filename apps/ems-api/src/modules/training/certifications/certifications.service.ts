@@ -17,6 +17,7 @@ export class CertificationService {
       rows,
       (r) => r.memberId,
       (r, name) => (r.memberName = name),
+      (r, nickname) => (r.memberNickname = nickname),
     );
   }
 

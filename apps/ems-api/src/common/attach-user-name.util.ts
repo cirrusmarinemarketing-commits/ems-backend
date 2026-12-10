@@ -10,25 +10,42 @@ import { EntityManager } from 'typeorm';
 // A null fkValue (several of these FKs are nullable) resolves to null --
 // there is no longer a free-text fallback to fall back to; Find 1 (see
 // v31) confirmed no live row relies on one today.
+// [Include User Nickname in API Responses, claude_prompt.txt] `setNickname`
+// is optional and additive only -- every existing call site (4 positional
+// args) is unaffected and keeps resolving exactly `name` as before. When a
+// caller does pass it, the nickname comes from the same batched query (one
+// extra LEFT JOIN to core.user_profiles by the same id set), not a second
+// query -- same no-N+1 guarantee this util already gave `name`.
 export async function attachUserNames<T>(
   manager: EntityManager,
   rows: T[],
   getFkId: (row: T) => string | null | undefined,
   setName: (row: T, name: string | null) => void,
+  setNickname?: (row: T, nickname: string | null) => void,
 ): Promise<T[]> {
   const ids = [...new Set(rows.map((r) => getFkId(r)).filter((id): id is string => !!id))];
   if (ids.length === 0) {
-    for (const row of rows) setName(row, null);
+    for (const row of rows) {
+      setName(row, null);
+      setNickname?.(row, null);
+    }
     return rows;
   }
-  const users: { id: string; name: string }[] = await manager.query(
-    `SELECT id, name FROM core.users WHERE id = ANY($1::uuid[])`,
+  const users: { id: string; name: string; nickname: string | null }[] = await manager.query(
+    `
+    SELECT u.id, u.name, p.nickname
+    FROM core.users u
+    LEFT JOIN core.user_profiles p ON p.user_id = u.id
+    WHERE u.id = ANY($1::uuid[])
+    `,
     [ids],
   );
-  const nameById = new Map(users.map((u) => [u.id, u.name]));
+  const byId = new Map(users.map((u) => [u.id, u]));
   for (const row of rows) {
     const id = getFkId(row);
-    setName(row, id ? nameById.get(id) ?? null : null);
+    const match = id ? byId.get(id) : undefined;
+    setName(row, match?.name ?? null);
+    setNickname?.(row, match?.nickname ?? null);
   }
   return rows;
 }

@@ -81,6 +81,10 @@ export class StockLedger {
   // requestedByName already uses).
   actorName: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as actorName above.
+  actorNickname: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 }

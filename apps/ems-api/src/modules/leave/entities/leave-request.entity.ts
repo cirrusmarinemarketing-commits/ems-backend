@@ -22,6 +22,10 @@ export class LeaveRequest {
   // create() path already requires employeeId.
   employeeName: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as employeeName above.
+  employeeNickname: string | null;
+
   @Column({ name: 'type', type: 'varchar' })
   type: string;
 
