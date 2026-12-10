@@ -25,7 +25,7 @@ export type DashboardMonthly = {
   month: string;
   totalSales: string;
   salesByCustomer: { customerName: string; total: string }[];
-  requisitionsByRequester: { requestedBy: string; requestedByName: string | null; count: number; value: string }[];
+  requisitionsByRequester: { requestedBy: string; requestedByName: string | null; requestedByNickname: string | null; count: number; value: string }[];
   itemsIssuedNotReturned: {
     requisitionLineId: string;
     partId: string;
@@ -71,16 +71,18 @@ export class DashboardService {
     // requester label in the dashboard" -- requestedByName joined
     // read-only from core.users, alongside the existing raw requestedBy
     // id (not replacing it).
-    const requisitionsByRequester: { requestedBy: string; requestedByName: string | null; count: string; value: string }[] = await this.dataSource.query(
+    const requisitionsByRequester: { requestedBy: string; requestedByName: string | null; requestedByNickname: string | null; count: string; value: string }[] = await this.dataSource.query(
       `
       SELECT r.requested_by AS "requestedBy", u.name AS "requestedByName",
+        p.nickname AS "requestedByNickname",
         COUNT(DISTINCT r.id)::text AS count,
         COALESCE(SUM(rl.quantity * rl.unit_price_snapshot), 0)::text AS value
       FROM inventory.requisitions r
       JOIN inventory.requisition_lines rl ON rl.requisition_id = r.id
       LEFT JOIN core.users u ON u.id = r.requested_by
+      LEFT JOIN core.user_profiles p ON p.user_id = u.id
       WHERE r.status = 'approved' AND to_char(r.reviewed_at, 'YYYY-MM') = $1
-      GROUP BY r.requested_by, u.name
+      GROUP BY r.requested_by, u.name, p.nickname
       ORDER BY r.requested_by
       `,
       [targetMonth],

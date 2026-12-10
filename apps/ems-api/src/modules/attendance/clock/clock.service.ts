@@ -57,6 +57,7 @@ export class ClockAttendanceService {
       [row],
       (r) => r.userId,
       (r, name) => (r.employeeName = name as string),
+      (r, nickname) => (r.employeeNickname = nickname),
     ).then(([r]) => r);
   }
 
@@ -105,6 +106,7 @@ export class ClockAttendanceService {
       rows,
       (r) => r.userId,
       (r, name) => (r.employeeName = name as string),
+      (r, nickname) => (r.employeeNickname = nickname),
     );
   }
 
@@ -129,6 +131,7 @@ export class ClockAttendanceService {
       rows,
       (r) => r.userId,
       (r, name) => (r.employeeName = name as string),
+      (r, nickname) => (r.employeeNickname = nickname),
     );
   }
 

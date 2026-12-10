@@ -30,6 +30,7 @@ export class PayrollRecordService {
       rows,
       (r) => r.employeeId,
       (r, name) => (r.employeeName = name as string),
+      (r, nickname) => (r.employeeNickname = nickname),
     );
   }
 

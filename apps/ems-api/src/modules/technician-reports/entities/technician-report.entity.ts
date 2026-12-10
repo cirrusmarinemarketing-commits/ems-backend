@@ -25,6 +25,10 @@ export class TechnicianReport {
   // before.
   technicianName: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as technicianName above.
+  technicianNickname: string | null;
+
   @Column({ name: 'technician_id', type: 'uuid', nullable: true })
   technicianId: string | null;
 

@@ -19,6 +19,9 @@ export type AuthenticatedUser = {
   name: string;
   firstName: string | null;
   lastName: string | null;
+  // [Include User Nickname in API Responses, claude_prompt.txt] From
+  // core.user_profiles.nickname, same table/row as firstName/lastName above.
+  nickname: string | null;
   email: string | null;
   phone: string | null;
   avatarPath: string | null;
@@ -256,6 +259,7 @@ export class AuthService {
       name: fullName,
       firstName,
       lastName,
+      nickname: profile?.nickname ?? null,
       email: profile?.email ?? null,
       phone: profile?.phone ?? null,
       avatarPath: profile?.avatarPath ?? null,

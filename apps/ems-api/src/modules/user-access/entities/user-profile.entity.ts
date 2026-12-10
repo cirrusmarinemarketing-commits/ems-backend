@@ -71,6 +71,21 @@ export class UserProfile {
   })
   country: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Real
+  // column, confirmed in schema_dump_59(with_data).sql: `core.user_profiles.
+  // nickname character varying(100)`, nullable, no default. Mapped here so
+  // every existing TypeORM find()/findOne() against this entity (AuthService.
+  // buildUserResponse(), UserAccessService's profileRepo lookups) picks it
+  // up automatically, the same way every other plain profile column already
+  // does -- no new query needed.
+  @Column({
+    name: 'nickname',
+    type: 'varchar',
+    length: 100,
+    nullable: true,
+  })
+  nickname: string | null;
+
   @CreateDateColumn({
     name: 'created_at',
     type: 'timestamptz',

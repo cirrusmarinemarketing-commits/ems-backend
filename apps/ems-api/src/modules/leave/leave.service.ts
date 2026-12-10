@@ -25,6 +25,7 @@ export class LeaveRequestService {
       rows,
       (r) => r.employeeId,
       (r, name) => (r.employeeName = name),
+      (r, nickname) => (r.employeeNickname = nickname),
     );
   }
 

@@ -80,6 +80,11 @@ export class TeamMember {
 
   email: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] From
+  // core.user_profiles.nickname -- composed in by TeamMemberService the
+  // same way email/phone/address/city/country already are.
+  nickname: string | null;
+
   phone: string | null;
 
   address: string | null;
@@ -134,6 +139,7 @@ export class TeamMember {
       username: this.username,
       department: this.department,
       email: this.email,
+      nickname: this.nickname,
       phone: this.phone,
       address: this.address,
       city: this.city,

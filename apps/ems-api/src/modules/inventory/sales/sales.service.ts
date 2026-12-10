@@ -110,8 +110,16 @@ export class SalesService {
   // read-only.
   private async attachNames(sales: Sale[]): Promise<Sale[]> {
     const manager = this.dataSource.manager;
-    await attachUserNames(manager, sales, (s) => s.createdBy, (s, name) => (s.createdByName = name));
-    await attachUserNames(manager, sales, (s) => s.reviewedBy, (s, name) => (s.reviewedByName = name));
+    await attachUserNames(
+      manager, sales, (s) => s.createdBy,
+      (s, name) => (s.createdByName = name),
+      (s, nickname) => (s.createdByNickname = nickname),
+    );
+    await attachUserNames(
+      manager, sales, (s) => s.reviewedBy,
+      (s, name) => (s.reviewedByName = name),
+      (s, nickname) => (s.reviewedByNickname = nickname),
+    );
     return sales;
   }
 

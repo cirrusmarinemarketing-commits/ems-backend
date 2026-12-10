@@ -1,4 +1,4 @@
-import { IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
 import { AccessScope, EmploymentType } from '../../../common/enums/user.enums';
 import { IsUuidLike } from '../../../common/is-uuid-like';
 
@@ -21,6 +21,18 @@ export class UpdateUserDto {
   @IsOptional()
   @IsEmail()
   email?: string;
+
+  // [Add Nickname to Existing User Profile Create/Update Workflow,
+  // claude_prompt.txt] core.user_profiles.nickname VARCHAR(100) NULL.
+  // Omitted (undefined) -> left unchanged; explicit null -> cleared; a
+  // non-empty string -> updated; an empty string normalizes to null, the
+  // same way `email` below does (`dto.email || null`) -- see
+  // updateUser()'s own handling for why this field follows email's
+  // convention rather than phone/address/city/country's plain pass-through.
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  nickname?: string | null;
 
   @IsOptional()
   @IsString()

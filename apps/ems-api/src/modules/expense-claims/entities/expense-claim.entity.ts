@@ -49,6 +49,10 @@ export class ExpenseClaim {
   // is nullable, so this can come back null in that case.
   submitterName: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as submitterName above.
+  submitterNickname: string | null;
+
   @Column({ name: 'reviewed_by', type: 'uuid', nullable: true })
   reviewedBy: string | null;
 

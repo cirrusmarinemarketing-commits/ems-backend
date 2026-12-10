@@ -61,6 +61,7 @@ export class AttendanceRecordService {
       rows,
       (r) => r.employeeId,
       (r, name) => (r.employeeName = name as string),
+      (r, nickname) => (r.employeeNickname = nickname),
     );
   }
 
@@ -72,6 +73,7 @@ export class AttendanceRecordService {
       [row],
       (r) => r.employeeId,
       (r, name) => (r.employeeName = name as string),
+      (r, nickname) => (r.employeeNickname = nickname),
     );
     return withName;
   }

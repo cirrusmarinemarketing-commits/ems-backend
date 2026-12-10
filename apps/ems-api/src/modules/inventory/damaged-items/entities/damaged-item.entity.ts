@@ -61,4 +61,8 @@ export class DamagedItem {
   // convention requisition.entity.ts's own requestedByName already
   // uses).
   createdByName: string | null;
+
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as createdByName above.
+  createdByNickname: string | null;
 }

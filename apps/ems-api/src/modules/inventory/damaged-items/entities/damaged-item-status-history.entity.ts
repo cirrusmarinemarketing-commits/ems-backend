@@ -43,6 +43,10 @@ export class DamagedItemStatusHistory {
 
   changedByName: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as changedByName above.
+  changedByNickname: string | null;
+
   @Column({ name: 'changed_at', type: 'timestamptz' })
   changedAt: Date;
 }

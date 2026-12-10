@@ -51,6 +51,7 @@ export class TeamMemberService {
       access_scope: string | null;
       external_subject: string | null;
       email: string | null;
+      nickname: string | null;
       phone: string | null;
       address: string | null;
       city: string | null;
@@ -68,6 +69,7 @@ export class TeamMemberService {
         a.access_scope,
         a.external_subject,
         p.email,
+        p.nickname,
         p.phone,
         p.address,
         p.city,
@@ -95,6 +97,7 @@ export class TeamMemberService {
       row.accessScope = d?.access_scope ?? null;
       row.externalSubject = d?.external_subject ?? null;
       row.email = d?.email ?? null;
+      row.nickname = d?.nickname ?? null;
       row.phone = d?.phone ?? null;
       row.address = d?.address ?? null;
       row.city = d?.city ?? null;

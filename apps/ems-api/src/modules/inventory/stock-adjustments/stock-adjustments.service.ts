@@ -99,8 +99,16 @@ export class StockAdjustmentsService {
 
   private async attachNames(adjustments: StockAdjustment[]): Promise<StockAdjustment[]> {
     const manager = this.dataSource.manager;
-    await attachUserNames(manager, adjustments, (a) => a.createdBy, (a, name) => (a.createdByName = name));
-    await attachUserNames(manager, adjustments, (a) => a.reviewedBy, (a, name) => (a.reviewedByName = name));
+    await attachUserNames(
+      manager, adjustments, (a) => a.createdBy,
+      (a, name) => (a.createdByName = name),
+      (a, nickname) => (a.createdByNickname = nickname),
+    );
+    await attachUserNames(
+      manager, adjustments, (a) => a.reviewedBy,
+      (a, name) => (a.reviewedByName = name),
+      (a, nickname) => (a.reviewedByNickname = nickname),
+    );
     return adjustments;
   }
 

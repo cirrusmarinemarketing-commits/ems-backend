@@ -135,6 +135,7 @@ export class UserAccessService {
 
         p.first_name AS "firstName",
         p.last_name AS "lastName",
+        p.nickname,
         p.email,
         p.phone,
         p.avatar_path AS "avatarPath",
@@ -559,6 +560,12 @@ export class UserAccessService {
         address: dto.address ?? null,
         city: dto.city ?? null,
         country: dto.country ?? null,
+        // [Add Nickname to Existing User Profile Create/Update Workflow,
+        // claude_prompt.txt] Omitted or explicit null both persist as
+        // NULL, same `?? null` convention as every sibling field above --
+        // no separate database operation, same UserProfile.save() call,
+        // same transaction.
+        nickname: dto.nickname ?? null,
       });
 
       // Employee record:
@@ -730,6 +737,17 @@ export class UserAccessService {
             profile.email = dto.email || null;
           }
 
+          // [Add Nickname to Existing User Profile Create/Update Workflow,
+          // claude_prompt.txt] Omitted (undefined) -> this block does not
+          // run at all, leaving the existing value untouched. Explicit
+          // null -> `null || null` = null, clearing it. Non-empty string
+          // -> stored as given. Empty string -> `'' || null` = null, the
+          // same normalization email uses above (not phone/address/city/
+          // country's plain pass-through, which would store '' literally).
+          if (dto.nickname !== undefined) {
+            profile.nickname = dto.nickname || null;
+          }
+
           if (dto.name !== undefined) {
             const { firstName, lastName } =
               this.splitName(dto.name);
@@ -846,6 +864,7 @@ export class UserAccessService {
         a.username AS user_username,
         p.first_name,
         p.last_name,
+        p.nickname,
         p.email AS user_email,
         array_agg(r.name ORDER BY r.name)
           FILTER (WHERE r.name IS NOT NULL) AS roles
@@ -863,6 +882,7 @@ export class UserAccessService {
         a.username,
         p.first_name,
         p.last_name,
+        p.nickname,
         p.email
       ORDER BY p.first_name, p.last_name
     `);

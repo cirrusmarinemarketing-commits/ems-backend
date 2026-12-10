@@ -26,6 +26,10 @@ export class Return {
   // requisition.entity.ts's requestedByName for the same convention.
   returnedByName: string | null;
 
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as returnedByName above.
+  returnedByNickname: string | null;
+
   @Column({
     type: 'enum',
     enum: RequisitionStatus,
@@ -37,6 +41,10 @@ export class Return {
   reviewedBy: string | null;
 
   reviewedByName: string | null;
+
+  // [Include User Nickname in API Responses, claude_prompt.txt] Same
+  // attachUserNames() call as reviewedByName above.
+  reviewedByNickname: string | null;
 
   @Column({ name: 'reviewed_at', type: 'timestamptz', nullable: true })
   reviewedAt: Date | null;

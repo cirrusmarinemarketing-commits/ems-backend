@@ -129,8 +129,16 @@ export class RequisitionsService {
   // else changed.
   private async attachNames(requisitions: Requisition[]): Promise<Requisition[]> {
     const manager = this.dataSource.manager;
-    await attachUserNames(manager, requisitions, (r) => r.requestedBy, (r, name) => (r.requestedByName = name));
-    await attachUserNames(manager, requisitions, (r) => r.reviewedBy, (r, name) => (r.reviewedByName = name));
+    await attachUserNames(
+      manager, requisitions, (r) => r.requestedBy,
+      (r, name) => (r.requestedByName = name),
+      (r, nickname) => (r.requestedByNickname = nickname),
+    );
+    await attachUserNames(
+      manager, requisitions, (r) => r.reviewedBy,
+      (r, name) => (r.reviewedByName = name),
+      (r, nickname) => (r.reviewedByNickname = nickname),
+    );
     return requisitions;
   }
 

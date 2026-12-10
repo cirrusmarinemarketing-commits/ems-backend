@@ -74,8 +74,16 @@ export class ItemLotsService {
 
   private async attachNames(lots: Lot[]): Promise<Lot[]> {
     const manager = this.dataSource.manager;
-    await attachUserNames(manager, lots, (l) => l.receivedBy, (l, name) => (l.receiverName = name));
-    await attachUserNames(manager, lots, (l) => l.updatedBy, (l, name) => (l.editorName = name));
+    await attachUserNames(
+      manager, lots, (l) => l.receivedBy,
+      (l, name) => (l.receiverName = name),
+      (l, nickname) => (l.receiverNickname = nickname),
+    );
+    await attachUserNames(
+      manager, lots, (l) => l.updatedBy,
+      (l, name) => (l.editorName = name),
+      (l, nickname) => (l.editorNickname = nickname),
+    );
     return lots;
   }
 

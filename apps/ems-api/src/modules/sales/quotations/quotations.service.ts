@@ -97,7 +97,8 @@ export class QuotationService {
                   NULLIF(TRIM(up.last_name), '')
                 ),
                 ''
-              ) AS "created_by_name"
+              ) AS "created_by_name",
+              up.nickname AS "created_by_nickname"
        FROM sales.quotations q
        LEFT JOIN crm.clients c ON c.id = q.client_id
        LEFT JOIN projects.projects p ON p.id = q.project_id

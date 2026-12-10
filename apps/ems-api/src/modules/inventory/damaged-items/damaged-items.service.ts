@@ -26,13 +26,21 @@ export class DamagedItemsService {
 
   private async attachNames(items: DamagedItem[]): Promise<DamagedItem[]> {
     const manager = this.dataSource.manager;
-    await attachUserNames(manager, items, (d) => d.createdBy, (d, name) => (d.createdByName = name));
+    await attachUserNames(
+      manager, items, (d) => d.createdBy,
+      (d, name) => (d.createdByName = name),
+      (d, nickname) => (d.createdByNickname = nickname),
+    );
     return items;
   }
 
   private async attachHistoryNames(history: DamagedItemStatusHistory[]): Promise<DamagedItemStatusHistory[]> {
     const manager = this.dataSource.manager;
-    await attachUserNames(manager, history, (h) => h.changedBy, (h, name) => (h.changedByName = name));
+    await attachUserNames(
+      manager, history, (h) => h.changedBy,
+      (h, name) => (h.changedByName = name),
+      (h, nickname) => (h.changedByNickname = nickname),
+    );
     return history;
   }
 

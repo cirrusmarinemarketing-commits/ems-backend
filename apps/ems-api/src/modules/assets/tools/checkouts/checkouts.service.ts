@@ -17,6 +17,7 @@ export class ToolCheckoutService {
       rows,
       (r) => r.borrowerId,
       (r, name) => (r.borrowerName = name),
+      (r, nickname) => (r.borrowerNickname = nickname),
     );
   }
 
