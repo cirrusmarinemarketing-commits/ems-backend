@@ -726,7 +726,7 @@ function buildImportTaxLine(group: RawGroup): ReportLine {
 function buildCtlLine(ctlTotal: number): ReportLine {
   return {
     kind: 'ctl',
-    name: 'CTL (Commissioning / Travel / Labour)',
+    name: 'CTL (Commissioning / Travel / Labor)',
     qty: 1,
     unit: null,
     unitCostFc: null,

@@ -1,6 +1,6 @@
 import { CreateQuotationDto } from './dto/create-quotation.dto';
 
-export const PART_OR_LABOUR_REQUIRED_ERROR = 'At least one Part or Labour is required';
+export const PART_OR_LABOUR_REQUIRED_ERROR = 'At least one Part or Labor is required';
 
 const CTL_COST_ROW_KEYS = new Set(['consumable', 'traveling', 'gasoline', 'labour']);
 
