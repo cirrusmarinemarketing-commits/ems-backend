@@ -692,7 +692,7 @@ test('create(): rejects a quotation with neither a Part nor priced CTL Labour, e
     } as never, 'u1'),
     (err: unknown) => {
       assert.ok(err instanceof BadRequestException);
-      assert.deepEqual(err.getResponse(), { error: 'At least one Part or Labour is required' });
+      assert.deepEqual(err.getResponse(), { error: 'At least one Part or Labor is required' });
       return true;
     },
   );
