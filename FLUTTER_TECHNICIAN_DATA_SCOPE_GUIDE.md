@@ -2,11 +2,22 @@
 
 This guide describes the current backend contract after the Technician data-scope hardening in this task. It is guidance only; no Flutter code is changed here.
 
+> **BREAKING CHANGE (backend identity model cleanup, claude_prompt.txt):**
+> `/work-assignments`, `/work-progress-updates`, and `/device-user-map` no
+> longer accept or return the query parameter or JSON field name they used
+> before this round's rename. Every one of them now uses `userId` instead,
+> matching `work-sessions`' existing convention. A Flutter build still
+> sending the previous field name to `/work-assignments` (§"Recommended
+> Technician jobs dashboard reads" below) will get an unfiltered/403
+> result instead of its own scoped assignments, until it is updated to
+> send `?userId=` — that client-side change is outside this backend-only
+> task's scope and has not been made here.
+
 ## Verified identity mapping
 
 - Use the UUID from `GET /auth/me` → `user.id` (the JWT `sub`) as the authenticated person's identity.
 - The current TeamMember facade ID is the same `core.users.id`; `TeamMemberService.findByUserId(userId)` resolves that same row.
-- `work_assignments.team_member_id` is exposed by the API as `teamMemberId`, but the current database column is `user_id`; send the canonical `user.id` UUID.
+- `work_assignments.user_id` is exposed by the API as `userId` (renamed by this task from the field name it used before -- see the breaking-change note above); send the canonical `user.id` UUID.
 - Work sessions use `userId`; technician reports use `technicianId`; attendance and compensation use `employeeId`. These are person foreign-key names, not different person identities in the current schema.
 - `employeeCode` is a human-readable code and must never be used to scope or join records.
 
@@ -15,7 +26,7 @@ This guide describes the current backend contract after the Technician data-scop
 All routes below use `Authorization: Bearer <accessToken>`.
 
 1. `GET /work-orders` — returns only Work Orders assigned to this user unless the caller has `work_orders.update`; the backend derives the user identity from the JWT and joins assignments server-side.
-2. `GET /work-assignments?teamMemberId=<auth.me.user.id>` — use the authenticated UUID for `teamMemberId`. A caller without `work_assignments.read` must include exactly their own ID; missing or different IDs return 403. A manager with `work_assignments.read` may use the authorized broad list when needed.
+2. `GET /work-assignments?userId=<auth.me.user.id>` — use the authenticated UUID for `userId`. A caller without `work_assignments.read` must include exactly their own ID; missing or different IDs return 403. A manager with `work_assignments.read` may use the authorized broad list when needed.
 3. `GET /work-sessions` — with no scope query, an ordinary Technician receives their own sessions. If requesting `?workOrderId=<assigned-work-order-id>`, the backend permits shared operational visibility of all sessions for that assigned Work Order. Do not use that behavior to discover unassigned Work Orders.
 4. `GET /work-sessions/active?userId=<auth.me.user.id>` — required query parameter. Response is an object `{ "activeSession": <session object or null> }`, not a list. The backend rejects another user's ID unless caller has `work_orders.update`.
 5. `GET /technician-reports` — ordinary Technician gets reports for their own canonical user ID; elevated `technician_reports.update` can see all.
@@ -55,7 +66,7 @@ Use the self detail route when only own department/employment fields are needed.
 
 ## Routes the fallback should avoid
 
-- Do not request `/work-assignments` without `teamMemberId` as an ordinary Technician. It returns 403 unless the caller has broad assignment-read permission.
+- Do not request `/work-assignments` without `userId` as an ordinary Technician. It returns 403 unless the caller has broad assignment-read permission.
 - Do not assume `/team-members` is a full roster for a Technician; the backend intentionally returns only self for ordinary Technician access.
 - Do not request `/work-sessions/active` without `userId`, or parse it as a list.
 - Do not make a broad administrative retry after a 403. Use the self-scoped route or show the permission error.
@@ -66,7 +77,7 @@ Use the self detail route when only own department/employment fields are needed.
 1. Technician calls to `GET /work-orders/scheduling` are filtered to scheduled jobs assigned to the JWT user; existing `work_orders.update` callers retain all schedules.
 2. Technician calls to `GET /work-orders/scheduling/:id` require an assignment; existing `work_orders.update` callers retain arbitrary detail access.
 3. Technician calls to `GET /team-members` receive only their own record, and `GET /team-members/:id` is self-only unless the caller holds an effective `team_members.update` permission under the normal permission-domain/access-scope check.
-4. `/work-assignments` and `/work-sessions` contracts were not changed. Tests confirm their existing self-scope and assigned-Work-Order operational visibility.
+4. `/work-sessions` contracts were not changed. Tests confirm their existing self-scope and assigned-Work-Order operational visibility. `/work-assignments`' own self-scope/assigned-Work-Order behavior is also unchanged, but see the breaking-change note at the top of this guide: its query-parameter/field name moved to `userId` by a later task.
 
 ## Remaining backend considerations
 

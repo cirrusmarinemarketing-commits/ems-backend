@@ -4,5 +4,5 @@ import { IsUUID } from 'class-validator';
 // is a URL param, not part of this DTO.
 export class AssignDeviceUserMapDto {
   @IsUUID()
-  teamMemberId: string;
+  userId: string;
 }

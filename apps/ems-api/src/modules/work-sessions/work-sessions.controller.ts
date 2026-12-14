@@ -44,7 +44,7 @@ export class WorkSessionController {
   }
 
   private async assignedWorkOrderIds(userId: string): Promise<string[]> {
-    const assignments = await this.workAssignmentService.findAll({ teamMemberId: userId });
+    const assignments = await this.workAssignmentService.findAll({ userId });
     return assignments.filter((a) => a.workOrderId).map((a) => a.workOrderId as string);
   }
 

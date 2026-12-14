@@ -94,9 +94,9 @@ export class WorkOrderService {
   // [Work Order lifecycle] A completed Work Order's progress is always
   // reported as a hard 100, computed here rather than written as a
   // synthetic hr.work_progress_updates row -- inserting one would need an
-  // attributed team_member_id/created_by (both NOT NULL, FK'd to
-  // hr.team_members/core.users) that this service has no real actor for on
-  // a plain status-only PATCH. Computing it instead means
+  // attributed user_id/created_by (both NOT NULL, FK'd to core.users)
+  // that this service has no real actor for on a plain status-only PATCH.
+  // Computing it instead means
   // "status = completed" and "progress = 100" can never independently
   // drift out of sync, by construction -- satisfying "the system must not
   // allow status=completed + progress<100" unconditionally, not just at
@@ -147,13 +147,17 @@ export class WorkOrderService {
     const assignments = await this.workAssignmentRepository.find({ where: { workOrderId: workOrder.id } });
     if (assignments.length === 0) return { ...workOrder, technicians: [] };
     // [Adapt ems-backend to the new core.users schema] isEmployee filter
-    // removed -- every row of core.users is a person now.
+    // removed -- every row of core.users is a person now. [Backend
+    // identity model cleanup, claude_prompt.txt] The TeamMember lookup
+    // itself is retained -- it is the TeamMember View's own "look up a
+    // display name" feature, not an identity dependency -- but it is now
+    // keyed by WorkAssignment.userId, not a TeamMember-specific field.
     const teamMembers = await this.teamMemberRepository.find({
-      where: assignments.map((a) => ({ id: a.teamMemberId })),
+      where: assignments.map((a) => ({ id: a.userId })),
     });
     const byId = new Map(teamMembers.map((m) => [m.id, m]));
     const technicians = assignments
-      .map((a) => byId.get(a.teamMemberId))
+      .map((a) => byId.get(a.userId))
       .filter((m): m is TeamMember => !!m)
       .map((m) => ({ id: m.id, name: m.name }));
     return { ...workOrder, technicians };
@@ -170,14 +174,14 @@ export class WorkOrderService {
     if (assignments.length === 0) return workOrders.map((w) => ({ ...w, technicians: [] }));
 
     const teamMembers = await this.teamMemberRepository.find({
-      where: [...new Set(assignments.map((a) => a.teamMemberId))].map((id) => ({ id })),
+      where: [...new Set(assignments.map((a) => a.userId))].map((id) => ({ id })),
     });
     const memberById = new Map(teamMembers.map((m) => [m.id, m]));
 
     const byWorkOrder = new Map<string, { id: string; name: string }[]>();
     for (const a of assignments) {
       if (!a.workOrderId) continue;
-      const member = memberById.get(a.teamMemberId);
+      const member = memberById.get(a.userId);
       if (!member) continue;
       const list = byWorkOrder.get(a.workOrderId) ?? [];
       list.push({ id: member.id, name: member.name });
@@ -187,13 +191,13 @@ export class WorkOrderService {
   }
 
   // [Multi-technician assignment] Reconciles this Work Order's
-  // hr.work_assignments rows to EXACTLY `desiredTeamMemberIds` -- adds rows
+  // hr.work_assignments rows to EXACTLY `desiredUserIds` -- adds rows
   // for ids not yet assigned, removes rows for ids no longer desired,
   // leaves an already-matching row untouched. Diffed against the current
   // rows rather than "delete everything, reinsert", specifically so
   // calling this twice with the same set is a true no-op: no duplicate
   // rows (hr.work_assignments has no unique constraint on
-  // (team_member_id, work_order_id) -- confirmed by inspecting its real
+  // (user_id, work_order_id) -- confirmed by inspecting its real
   // indexes/constraints; enforced here at the application layer instead of
   // a schema change) and no needless churn on an already-assigned
   // technician's `assignedAt`/`id`. Called by WorkOrderController for both
@@ -210,21 +214,21 @@ export class WorkOrderService {
   // back the work-order write too.
   async syncTechnicians(
     workOrderId: string,
-    desiredTeamMemberIds: string[],
+    desiredUserIds: string[],
     actingUserId: string,
     manager?: EntityManager,
   ): Promise<void> {
     const workAssignmentRepo = manager ? manager.getRepository(WorkAssignment) : this.workAssignmentRepository;
-    const desired = new Set(desiredTeamMemberIds);
+    const desired = new Set(desiredUserIds);
     const existing = await workAssignmentRepo.find({ where: { workOrderId } });
-    const existingByTeamMember = new Map(existing.map((a) => [a.teamMemberId, a]));
+    const existingByUserId = new Map(existing.map((a) => [a.userId, a]));
 
-    const toAdd = [...desired].filter((id) => !existingByTeamMember.has(id));
-    const toRemove = existing.filter((a) => !desired.has(a.teamMemberId));
+    const toAdd = [...desired].filter((id) => !existingByUserId.has(id));
+    const toRemove = existing.filter((a) => !desired.has(a.userId));
 
     if (toAdd.length > 0) {
-      const rows = toAdd.map((teamMemberId) =>
-        workAssignmentRepo.create({ teamMemberId, workOrderId, assignedBy: actingUserId }),
+      const rows = toAdd.map((userId) =>
+        workAssignmentRepo.create({ userId, workOrderId, assignedBy: actingUserId }),
       );
       await workAssignmentRepo.save(rows);
     }

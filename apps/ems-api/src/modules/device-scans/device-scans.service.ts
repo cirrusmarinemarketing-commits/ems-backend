@@ -7,7 +7,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { Between, DataSource, EntityManager, Repository } from "typeorm";
 import { AttendanceWindow } from "./entities/attendance-window.entity";
 import { DeviceScan } from "./entities/device-scan.entity";
-import { TeamMember } from "../team-members/entities/team-member.entity";
+import { User } from "../user-access/entities/user.entity";
 import { UpdateAttendanceWindowDto } from "./dto/update-attendance-window.dto";
 import { QueryDeviceScansDto } from "./dto/query-device-scans.dto";
 import { DecodedMessageB } from "./device-scan-decoder";
@@ -65,7 +65,7 @@ export class FingerprintIdentityRejectedError extends Error {
 type DeviceUserMapShape = {
   id: string;
   deviceUserCode: string;
-  teamMemberId: string;
+  userId: string;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -88,7 +88,7 @@ function toDeviceUserMapShape(row: EmployeeCodeRow): DeviceUserMapShape {
   return {
     id: row.user_id,
     deviceUserCode: String(row.employee_code),
-    teamMemberId: row.user_id,
+    userId: row.user_id,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -101,8 +101,8 @@ export class DeviceScansService {
     private readonly windowRepo: Repository<AttendanceWindow>,
     @InjectRepository(DeviceScan)
     private readonly scanRepo: Repository<DeviceScan>,
-    @InjectRepository(TeamMember)
-    private readonly teamMemberRepo: Repository<TeamMember>,
+    @InjectRepository(User)
+    private readonly userRepo: Repository<User>,
     private readonly dataSource: DataSource,
   ) {}
 
@@ -136,36 +136,36 @@ export class DeviceScansService {
 
   // claude_prompt.txt (Phase 1.1 -- Align Admin Device User Mapping with
   // Employee Code; Phase 2.1 -- Reject Device Mapping When Employee Record
-  // Does Not Exist): `teamMemberId` (the DTO/API field, unchanged) is still
-  // resolved against the TeamMember repository first -- it is core.users.id
-  // (confirmed: TeamMember maps to core.users, not a separate table), used
-  // here only to confirm the target person exists, never as the table the
-  // employee_code itself is written to. The employee_code write always
-  // targets core.employees, resolved via its own user_id -> core.users.id
-  // relationship. [Phase 2.1] This operation never creates a core.employees
-  // row -- an Admin assigning a device code is not an HR action that should
-  // be able to silently originate a new Employee record; if the Employee
-  // record does not exist yet (even though the User does), the operation
-  // is rejected so that Employee creation stays with the existing, explicit
-  // User Management flow (UserAccessService.createUser/updateUser) that
-  // already owns it.
+  // Does Not Exist): `userId` (the DTO/API field) is resolved against
+  // the current user identity model (core.users via the User repository,
+  // not a TeamMember-specific lookup) first, used here only to confirm the
+  // target person exists, never as the table the employee_code itself is
+  // written to. The employee_code write always targets core.employees,
+  // resolved via its own user_id -> core.users.id relationship. [Phase
+  // 2.1] This operation never creates a core.employees row -- an Admin
+  // assigning a device code is not an HR action that should be able to
+  // silently originate a new Employee record; if the Employee record does
+  // not exist yet (even though the User does), the operation is rejected
+  // so that Employee creation stays with the existing, explicit User
+  // Management flow (UserAccessService.createUser/updateUser) that already
+  // owns it.
   async assignDeviceUserMap(
     deviceUserCode: string,
-    teamMemberId: string,
+    userId: string,
   ): Promise<DeviceUserMapShape> {
-    const target = await this.teamMemberRepo.findOne({
-      where: { id: teamMemberId },
+    const target = await this.userRepo.findOne({
+      where: { id: userId },
     });
     if (!target)
-      throw new NotFoundException(`Team member ${teamMemberId} not found`);
+      throw new NotFoundException(`User ${userId} not found`);
 
     const existing: { id: string }[] = await this.dataSource.query(
       `SELECT id FROM core.employees WHERE user_id = $1`,
-      [teamMemberId],
+      [userId],
     );
     if (!existing.length) {
       throw new NotFoundException(
-        `No Employee record exists for team member ${teamMemberId}; create the Employee record first before assigning a device user code.`,
+        `No Employee record exists for user ${userId}; create the Employee record first before assigning a device user code.`,
       );
     }
 
@@ -173,7 +173,7 @@ export class DeviceScansService {
     try {
       await this.dataSource.query(
         `UPDATE core.employees SET employee_code = $1, updated_at = NOW() WHERE user_id = $2`,
-        [employeeCode, teamMemberId],
+        [employeeCode, userId],
       );
     } catch (err) {
       if (!isUniqueViolation(err)) throw err;
@@ -184,7 +184,7 @@ export class DeviceScansService {
 
     const [row]: EmployeeCodeRow[] = await this.dataSource.query(
       `SELECT user_id, employee_code, created_at, updated_at FROM core.employees WHERE user_id = $1`,
-      [teamMemberId],
+      [userId],
     );
     return toDeviceUserMapShape(row);
   }
@@ -214,10 +214,10 @@ export class DeviceScansService {
   // toBangkokDateKey (the same work-date helper this module's own
   // scan-processing already keys off of) rather than duplicating
   // Bangkok-day logic.
-  async hasCountedScanToday(teamMemberId: string, windowCode: string): Promise<boolean> {
+  async hasCountedScanToday(userId: string, windowCode: string): Promise<boolean> {
     const workDate = toBangkokDateKey(new Date());
     const found = await this.scanRepo.findOne({
-      where: { teamMemberId, workDate, windowCode, counted: true },
+      where: { userId, workDate, windowCode, counted: true },
     });
     return !!found;
   }
@@ -234,7 +234,7 @@ export class DeviceScansService {
     if (query.from && query.to) where.workDate = Between(query.from, query.to);
     else if (query.from) where.workDate = Between(query.from, query.from);
     if (query.deviceUserCode) where.deviceUserCode = query.deviceUserCode;
-    if (query.teamMemberId) where.teamMemberId = query.teamMemberId;
+    if (query.userId) where.userId = query.userId;
     if (query.counted !== undefined) where.counted = query.counted;
     if (query.flag) where.flag = query.flag;
 
@@ -327,7 +327,7 @@ export class DeviceScansService {
         deviceId: decoded.deviceId,
         machineNo: decoded.machineNo,
         deviceUserCode,
-        teamMemberId: match.kind === "matched" ? match.userId : null,
+        userId: match.kind === "matched" ? match.userId : null,
         scannedAt: decoded.scannedAt,
         receivedAt: new Date(),
         workDate,
@@ -394,7 +394,7 @@ export class DeviceScansService {
             deviceUserCode,
             workDate,
             windowCode: matched.code,
-            teamMemberId: userId,
+            userId,
           },
         });
 
@@ -429,7 +429,7 @@ export class DeviceScansService {
         where: {
           deviceUserCode,
           workDate,
-          teamMemberId: userId,
+          userId,
         },
       });
 
@@ -472,7 +472,7 @@ export class DeviceScansService {
       const rows = await scanRepo
         .createQueryBuilder("scan")
         .where("scan.workDate BETWEEN :from AND :to", { from, to })
-        .andWhere("scan.teamMemberId IS NOT NULL")
+        .andWhere("scan.userId IS NOT NULL")
         .getMany();
       const matchedByRowId = new Map(
         rows.map(

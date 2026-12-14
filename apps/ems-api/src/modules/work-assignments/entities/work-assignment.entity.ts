@@ -8,11 +8,13 @@ export class WorkAssignment {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
-  // [One user column per person link] Column renamed team_member_id ->
-  // user_id (claude_prompt.txt / PROGRESS_LOG.md v30) -- TS property name
-  // kept exactly as teamMemberId since it's the API's own field name.
+  // [Backend identity model cleanup, claude_prompt.txt] Column renamed
+  // team_member_id -> user_id by migration 1788520000000
+  // (OneUserColumnPerLinkPartBRenameTeamMember); the TS property name (and
+  // the API's own field name) is now `userId` too -- no separate
+  // TeamMember identity anywhere in this entity.
   @Column({ name: 'user_id', type: 'uuid' })
-  teamMemberId: string;
+  userId: string;
 
   @Column({ name: 'project_id', type: 'uuid', nullable: true })
   projectId: string | null;

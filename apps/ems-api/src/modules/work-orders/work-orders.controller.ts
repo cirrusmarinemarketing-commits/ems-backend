@@ -7,7 +7,6 @@ import { PermissionGuard } from '../auth/guards/permission.guard';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PermissionsService } from '../auth/permissions.service';
-import { TeamMemberService } from '../team-members/team-members.service';
 import { WorkAssignmentService } from '../work-assignments/work-assignments.service';
 import { User } from '../user-access/entities/user.entity';
 
@@ -24,12 +23,16 @@ const UUID_PARAM = ':id';
 // update sees/lists everything; whoever doesn't is scoped to the Work
 // Orders named by their own hr.work_assignments rows (the SAME assignment
 // relationship /my-work already reads from -- no new assignment model
-// introduced), via TeamMemberService.findByUserId() + WorkAssignmentService.
+// introduced), via WorkAssignmentService, scoped directly by the
+// authenticated caller's own core.users.id. [Backend identity model
+// cleanup, claude_prompt.txt] No TeamMemberService dependency here any
+// more -- it previously only re-resolved the caller's own id through a
+// TeamMember-specific lookup that always returned the same id already
+// in hand.
 @Controller('work-orders')
 export class WorkOrderController {
   constructor(
     private readonly service: WorkOrderService,
-    private readonly teamMemberService: TeamMemberService,
     private readonly workAssignmentService: WorkAssignmentService,
     private readonly permissionsService: PermissionsService,
   ) {}
@@ -45,9 +48,7 @@ export class WorkOrderController {
   // doesn't imply visibility into every Work Order under it; the caller
   // must be assigned to the Work Order itself).
   private async assignedWorkOrderIds(userId: string): Promise<string[]> {
-    const me = await this.teamMemberService.findByUserId(userId);
-    if (!me) return [];
-    const assignments = await this.workAssignmentService.findAll({ teamMemberId: me.id });
+    const assignments = await this.workAssignmentService.findAll({ userId });
     return assignments.filter((a) => a.workOrderId).map((a) => a.workOrderId as string);
   }
 
@@ -81,15 +82,15 @@ export class WorkOrderController {
   @Post()
   async create(@Body() dto: CreateWorkOrderDto, @CurrentUser() user: User) {
     const created = await this.service.create(dto);
-    const teamMemberIds = await this.resolveDesiredTechnicianIds(dto.technicianIds, created.assignedTo, user.id);
-    if (teamMemberIds.length === 0) return created;
-    await this.service.syncTechnicians(created.id, teamMemberIds, user.id);
+    const userIds = await this.resolveDesiredTechnicianIds(dto.technicianIds, created.assignedTo, user.id);
+    if (userIds.length === 0) return created;
+    await this.service.syncTechnicians(created.id, userIds, user.id);
     return this.service.findOne(created.id);
   }
 
   // [Multi-technician assignment / Work Order visibility fix -- create]
   // Merges every source of "who should be assigned to this brand-new Work
-  // Order" into one set of hr.team_members ids, all reconciled through the
+  // Order" into one set of core.users ids, all reconciled through the
   // exact same hr.work_assignments mechanism findAll()/findOne() already
   // read visibility from -- no second assignment/visibility system:
   //  (a) `technicianIds` from the new multi-select UI (requirement #1),
@@ -111,13 +112,12 @@ export class WorkOrderController {
     assignedTo: string | null,
     callerId: string,
   ): Promise<string[]> {
-    const teamMemberIds = new Set<string>(technicianIds ?? []);
-    if (assignedTo) teamMemberIds.add(assignedTo);
+    const userIds = new Set<string>(technicianIds ?? []);
+    if (assignedTo) userIds.add(assignedTo);
     if (!(await this.canSeeAllWorkOrders(callerId))) {
-      const me = await this.teamMemberService.findByUserId(callerId);
-      if (me) teamMemberIds.add(me.id);
+      userIds.add(callerId);
     }
-    return [...teamMemberIds];
+    return [...userIds];
   }
 
   @UseGuards(JwtAuthGuard, PermissionGuard)

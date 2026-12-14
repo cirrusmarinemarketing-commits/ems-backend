@@ -7,7 +7,6 @@ import { PermissionGuard } from '../auth/guards/permission.guard';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PermissionsService } from '../auth/permissions.service';
-import { TeamMemberService } from '../team-members/team-members.service';
 import { User } from '../user-access/entities/user.entity';
 
 const UUID_PARAM = ':id';
@@ -22,14 +21,13 @@ const UUID_PARAM = ':id';
 // today. An ordinary technician still needs GET access to their OWN
 // assignments though -- MyWorkPage, the dashboard's Current State card, and
 // the Job Check-in Work picker (AssignedWorkPicker) all call
-// GET /work-assignments?teamMemberId=<self> directly and must keep working;
+// GET /work-assignments?userId=<self> directly and must keep working;
 // that specific case is handled below as a self-service exception, not via
 // the permission grant.
 @Controller('work-assignments')
 export class WorkAssignmentController {
   constructor(
     private readonly service: WorkAssignmentService,
-    private readonly teamMemberService: TeamMemberService,
     private readonly permissionsService: PermissionsService,
   ) {}
 
@@ -40,14 +38,14 @@ export class WorkAssignmentController {
 
   // No @RequirePermission here -- this route is reachable by ANY
   // authenticated user, but the handler itself enforces "the elevated
-  // permission, or exactly your own teamMemberId, never both missing."
-  // An unfiltered query, or a query for someone else's teamMemberId,
-  // requires work_assignments.read.
+  // permission, or exactly your own userId, never both missing." An
+  // unfiltered query, or a query for someone else's userId, requires
+  // work_assignments.read.
   @UseGuards(JwtAuthGuard)
   @Get()
   async findAll(
     @CurrentUser() user: User,
-    @Query('teamMemberId') teamMemberId?: string,
+    @Query('userId') userId?: string,
     @Query('projectId') projectId?: string,
     @Query('workOrderId') workOrderId?: string,
     @Query('scheduledJobId') scheduledJobId?: string,
@@ -58,13 +56,12 @@ export class WorkAssignmentController {
     @Query('excludeCompletedWorkOrders') excludeCompletedWorkOrders?: string,
   ) {
     if (!(await this.canManageAssignments(user.id))) {
-      const me = await this.teamMemberService.findByUserId(user.id);
-      if (!me || !teamMemberId || teamMemberId !== me.id) {
+      if (!userId || userId !== user.id) {
         throw new ForbiddenException('You can only view your own Work Assignments');
       }
     }
     return this.service.findAll({
-      teamMemberId,
+      userId,
       projectId,
       workOrderId,
       scheduledJobId,
@@ -79,8 +76,7 @@ export class WorkAssignmentController {
     const record = await this.service.findOne(id);
     if (!record) throw new NotFoundException(`WorkAssignment ${id} not found`);
     if (!(await this.canManageAssignments(user.id))) {
-      const me = await this.teamMemberService.findByUserId(user.id);
-      if (!me || record.teamMemberId !== me.id) {
+      if (record.userId !== user.id) {
         throw new ForbiddenException('You can only view your own Work Assignments');
       }
     }

@@ -16,7 +16,7 @@
 // ordinary technician's own assignments are already surfaced through
 // `work-orders`/`job-parts`/`work-sessions` (which read `hr.work_assignments`
 // server-side without requiring the caller to hold this permission), and a
-// technician's own filtered `GET /work-assignments?teamMemberId=<self>`
+// technician's own filtered `GET /work-assignments?userId=<self>`
 // query is handled as a self-service case in the controller, not via this
 // grant (see `work-assignments.controller.ts`).
 //

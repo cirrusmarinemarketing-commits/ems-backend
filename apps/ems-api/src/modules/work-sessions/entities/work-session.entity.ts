@@ -13,12 +13,12 @@ export class WorkSession {
   // [Work Sessions Identity Refactoring, claude_prompt.txt] The physical
   // column was already renamed team_member_id -> user_id by migration
   // 1788520000000 (OneUserColumnPerLinkPartBRenameTeamMember); only the
-  // TypeORM property name had been deliberately kept as `teamMemberId`
-  // ("it's the API's own field name"). This round finishes that: the
-  // property is now `userId`, resolving directly to core.users.id (the
-  // authenticated JWT user for self-service check-in) -- no separate
-  // TeamMember identity. No DB change needed here; the column was already
-  // `user_id`.
+  // TypeORM property name had been deliberately kept under its previous,
+  // TeamMember-era field name ("it's the API's own field name"). This
+  // round finishes that: the property is now `userId`, resolving directly
+  // to core.users.id (the authenticated JWT user for self-service
+  // check-in) -- no separate TeamMember identity. No DB change needed
+  // here; the column was already `user_id`.
   @Column({ name: 'user_id', type: 'uuid' })
   userId: string;
 

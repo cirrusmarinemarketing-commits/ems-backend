@@ -181,8 +181,8 @@ export class WorkSessionService {
   // [Work Sessions Identity Refactoring, claude_prompt.txt] `userId` and
   // `createdBy` are now resolved by the controller from the authenticated
   // JWT user (or, for an elevated override caller, from dto.userId) --
-  // never trusted from dto.teamMemberId/dto.createdBy, which no longer
-  // exist on CheckInDto.
+  // never trusted from a client-supplied identity field on the request
+  // body at all; CheckInDto.createdBy never existed either.
   async checkIn(dto: CheckInDto, userId: string, createdBy: string): Promise<WorkSession> {
     assertExactlyOneWorkTarget(dto);
     if (dto.workOrderId) {

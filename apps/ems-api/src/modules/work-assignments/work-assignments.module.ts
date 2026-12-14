@@ -4,7 +4,6 @@ import { WorkAssignment } from './entities/work-assignment.entity';
 import { WorkAssignmentController } from './work-assignments.controller';
 import { WorkAssignmentService } from './work-assignments.service';
 import { WorkOrder } from '../work-orders/entities/work-order.entity';
-import { TeamMemberModule } from '../team-members/team-members.module';
 import { AuthModule } from '../auth/auth.module';
 import { User } from '../user-access/entities/user.entity';
 
@@ -16,14 +15,15 @@ import { User } from '../user-access/entities/user.entity';
 // back here would be circular. Same avoidance pattern already used for
 // WorkSession/WorkProgressUpdate in work-orders.module.ts.
 //
-// [Phase 1 — Authorization Hardening] TeamMemberModule/AuthModule added so
-// the controller can resolve "who is the caller" for the self-service GET
-// exception and the JwtAuthGuard/PermissionGuard pair -- neither imports
-// WorkAssignmentModule back, so this introduces no circularity either.
-// TypeOrmModule.forFeature([User]) here too, same pattern as every other
-// guarded module in this task.
+// [Phase 1 — Authorization Hardening] AuthModule added for the
+// JwtAuthGuard/PermissionGuard pair. [Backend identity model cleanup,
+// claude_prompt.txt] TeamMemberModule is no longer imported here -- the
+// controller's self-service GET exception now compares the query's own
+// `userId` directly against the authenticated caller's `user.id`, with no
+// TeamMember-specific lookup in between. TypeOrmModule.forFeature([User])
+// stays, same pattern as every other guarded module in this task.
 @Module({
-  imports: [TypeOrmModule.forFeature([WorkAssignment, WorkOrder, User]), TeamMemberModule, AuthModule],
+  imports: [TypeOrmModule.forFeature([WorkAssignment, WorkOrder, User]), AuthModule],
   controllers: [WorkAssignmentController],
   providers: [WorkAssignmentService],
   exports: [WorkAssignmentService],

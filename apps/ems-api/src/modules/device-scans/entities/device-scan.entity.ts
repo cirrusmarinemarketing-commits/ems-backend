@@ -16,7 +16,7 @@ export class DeviceScan {
   deviceUserCode: string;
 
   @Column({ name: 'user_id', type: 'uuid', nullable: true })
-  teamMemberId: string | null;
+  userId: string | null;
 
   @Column({ name: 'scanned_at', type: 'timestamptz' })
   scannedAt: Date;

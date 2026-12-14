@@ -23,7 +23,7 @@ export class QueryDeviceScansDto {
 
   @IsOptional()
   @IsString()
-  teamMemberId?: string;
+  userId?: string;
 
   @IsOptional()
   @Type(() => Boolean)

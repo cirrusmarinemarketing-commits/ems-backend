@@ -230,7 +230,7 @@ test('fake device: handshake, store, duplicate resend, still gets message C', as
     assert.equal(scanRepo.rows.length, 1);
     assert.equal(scanRepo.rows[0].deviceUserCode, '260831');
     assert.equal(scanRepo.rows[0].counted, true);
-    assert.equal(scanRepo.rows[0].teamMemberId, matchedUserId, 'an active match must store that employee\'s core.users.id');
+    assert.equal(scanRepo.rows[0].userId, matchedUserId, 'an active match must store that employee\'s core.users.id');
 
     // Exact resend -- same connection sequence, identical message B.
     const socket2 = await connect(17005);
@@ -328,7 +328,7 @@ test('fingerprint matching: a device_user_code matched in core.employees stores 
 
     assert.equal(scanRepo.rows.length, 1);
     assert.equal(scanRepo.rows[0].deviceUserCode, '260831');
-    assert.equal(scanRepo.rows[0].teamMemberId, matchedUserId, 'must store core.employees.user_id, not an arbitrary id');
+    assert.equal(scanRepo.rows[0].userId, matchedUserId, 'must store core.employees.user_id, not an arbitrary id');
   } finally {
     server.close();
   }
@@ -337,7 +337,7 @@ test('fingerprint matching: a device_user_code matched in core.employees stores 
 // claude_prompt.txt (Phase 1.2 -- Reject Inactive Users Before Persisting
 // Fingerprint Scans): a code that matches a real core.employees row whose
 // linked core.users.is_active is false must be rejected outright -- no
-// device_scans row at all (not even with teamMemberId: null, the way a
+// device_scans row at all (not even with userId: null, the way a
 // genuinely unmatched code is stored) -- and the device must get the same
 // "not stored" transport signal (no Message C, connection closed) the
 // receiver already uses for any other store failure, per that round's own
@@ -386,7 +386,7 @@ test('fingerprint matching: an inactive employee\'s device_user_code is rejected
 // claude_prompt.txt (Phase 1.3 -- Reject Unmatched Fingerprint Scans Before
 // Persistence): a device_user_code with no matching core.employees row at
 // all must now also be rejected outright -- no device_scans row, not even
-// with teamMemberId: null (the old, now-superseded behavior) -- and tagged
+// with userId: null (the old, now-superseded behavior) -- and tagged
 // with the distinct 'unmatched_employee_code' reasonCode so it is never
 // confused with the 'inactive_employee' case above. Mirrors that test
 // exactly except for the seed (none at all) and the expected reasonCode.
@@ -477,7 +477,7 @@ test('onModuleInit: DEVICE_RECEIVER_ENABLED=true starts the receiver and it serv
 
     assert.equal(scanRepo.rows.length, 1);
     assert.equal(scanRepo.rows[0].deviceUserCode, '260831');
-    assert.equal(scanRepo.rows[0].teamMemberId, matchedUserId);
+    assert.equal(scanRepo.rows[0].userId, matchedUserId);
   } finally {
     receiver.onModuleDestroy();
   }

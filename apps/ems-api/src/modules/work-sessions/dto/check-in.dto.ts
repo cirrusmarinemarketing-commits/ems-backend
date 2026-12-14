@@ -8,9 +8,8 @@ export class CheckInDto {
   // from the authenticated JWT user in the controller -- this field is
   // optional and used only by a caller holding the work_orders.update
   // override to check a DIFFERENT person in on their behalf, the same
-  // override this endpoint already supported under the old
-  // `teamMemberId` name. Resolves to core.users.id directly; no
-  // TeamMember lookup.
+  // override this endpoint already supported under its previous field
+  // name. Resolves to core.users.id directly; no TeamMember lookup.
   @IsOptional()
   @IsUuidLike()
   userId?: string;

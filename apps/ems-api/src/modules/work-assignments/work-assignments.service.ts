@@ -9,7 +9,7 @@ import { rethrowDbError } from '../../common/db-error.util';
 import { assertExactlyOneWorkTarget } from '../../common/work-target.util';
 
 export interface FindWorkAssignmentsQuery {
-  teamMemberId?: string;
+  userId?: string;
   projectId?: string;
   workOrderId?: string;
   scheduledJobId?: string;
@@ -37,7 +37,7 @@ export class WorkAssignmentService {
 
   async findAll(query: FindWorkAssignmentsQuery = {}): Promise<WorkAssignment[]> {
     const where: FindOptionsWhere<WorkAssignment> = {};
-    if (query.teamMemberId) where.teamMemberId = query.teamMemberId;
+    if (query.userId) where.userId = query.userId;
     if (query.projectId) where.projectId = query.projectId;
     if (query.workOrderId) where.workOrderId = query.workOrderId;
     if (query.scheduledJobId) where.scheduledJobId = query.scheduledJobId;
@@ -67,7 +67,7 @@ export class WorkAssignmentService {
   async create(dto: CreateWorkAssignmentDto): Promise<WorkAssignment> {
     assertExactlyOneWorkTarget(dto);
     const entity = this.repository.create({
-      teamMemberId: dto.teamMemberId,
+      userId: dto.userId,
       projectId: dto.projectId ?? null,
       workOrderId: dto.workOrderId ?? null,
       scheduledJobId: dto.scheduledJobId ?? null,
@@ -88,25 +88,26 @@ export class WorkAssignmentService {
   // WorkSessionService.checkIn() for the Work Order target only -- see that
   // file's own comment for why Work Order is the sole target this applies
   // to. Raw INSERT ... ON CONFLICT DO NOTHING rather than a check-then-
-  // insert: uq_work_assignments_team_member_work_order (migration
-  // AutoAssignOnAdHocCheckIn) is the real arbiter, so this is safe even if
-  // two check-ins for the same person/Work Order somehow raced (in
-  // practice checkIn()'s own one-open-session-per-person guard already
-  // makes that near-impossible, but this doesn't rely on that). Marked via
-  // the existing free-text `notes` column so an auto-created row stays
-  // distinguishable from a deliberately pre-planned one -- no new schema
-  // for this alone. Accepts an optional EntityManager so the caller can run
-  // this inside its OWN transaction (checkIn() does, alongside the session
-  // insert) -- falls back to this service's own repository/manager when
-  // called standalone.
-  async ensureWorkOrderAssignment(teamMemberId: string, workOrderId: string, manager?: EntityManager): Promise<void> {
+  // insert: uq_work_assignments_user_work_order (renamed from
+  // uq_work_assignments_team_member_work_order by migration
+  // OneUserColumnPerLinkPartBRenameTeamMember) is the real arbiter, so this
+  // is safe even if two check-ins for the same person/Work Order somehow
+  // raced (in practice checkIn()'s own one-open-session-per-person guard
+  // already makes that near-impossible, but this doesn't rely on that).
+  // Marked via the existing free-text `notes` column so an auto-created
+  // row stays distinguishable from a deliberately pre-planned one -- no
+  // new schema for this alone. Accepts an optional EntityManager so the
+  // caller can run this inside its OWN transaction (checkIn() does,
+  // alongside the session insert) -- falls back to this service's own
+  // repository/manager when called standalone.
+  async ensureWorkOrderAssignment(userId: string, workOrderId: string, manager?: EntityManager): Promise<void> {
     const runner = manager ?? this.repository.manager;
     try {
       await runner.query(
         `INSERT INTO hr.work_assignments (user_id, work_order_id, is_primary, notes, assigned_at)
          VALUES ($1, $2, false, 'Auto-created from ad-hoc check-in', now())
          ON CONFLICT DO NOTHING`,
-        [teamMemberId, workOrderId],
+        [userId, workOrderId],
       );
     } catch (err) {
       rethrowDbError(err);
