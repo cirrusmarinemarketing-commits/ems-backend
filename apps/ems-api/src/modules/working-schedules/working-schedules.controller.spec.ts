@@ -14,7 +14,7 @@ import type { User } from '../user-access/entities/user.entity';
 // fetching another employee's WorkingSchedule row directly by id.
 function makeUser(id: string): User { return { id } as User; }
 
-function makeController(options: { canSeeAll?: boolean; teamMemberId?: string | null } = {}) {
+function makeController(options: { canSeeAll?: boolean; resolvedMemberId?: string | null } = {}) {
   const rows = [
     { id: 'ws-1', employeeId: 'tm-1' },
     { id: 'ws-2', employeeId: 'tm-2' },
@@ -23,7 +23,7 @@ function makeController(options: { canSeeAll?: boolean; teamMemberId?: string | 
     findOne: async (id: string) => rows.find((r) => r.id === id) ?? null,
   } as unknown as WorkingScheduleService;
   const teamMemberService = {
-    findByUserId: async () => options.teamMemberId === undefined ? { id: 'tm-1' } : (options.teamMemberId ? { id: options.teamMemberId } : null),
+    findByUserId: async () => options.resolvedMemberId === undefined ? { id: 'tm-1' } : (options.resolvedMemberId ? { id: options.resolvedMemberId } : null),
   } as unknown as TeamMemberService;
   const permissions = {
     getPermissionCodesForUser: async () => new Set(options.canSeeAll ? ['attendance.read', 'attendance.update'] : ['attendance.read']),
@@ -33,18 +33,18 @@ function makeController(options: { canSeeAll?: boolean; teamMemberId?: string | 
 }
 
 test('a non-elevated caller reading their OWN working schedule by id succeeds', async () => {
-  const controller = makeController({ canSeeAll: false, teamMemberId: 'tm-1' });
+  const controller = makeController({ canSeeAll: false, resolvedMemberId: 'tm-1' });
   const result = await controller.findOne('ws-1', makeUser('u1'));
   assert.equal((result as { id: string }).id, 'ws-1');
 });
 
 test('a non-elevated caller attempting to read ANOTHER employee\'s working schedule by id is rejected', async () => {
-  const controller = makeController({ canSeeAll: false, teamMemberId: 'tm-1' });
+  const controller = makeController({ canSeeAll: false, resolvedMemberId: 'tm-1' });
   await assert.rejects(() => controller.findOne('ws-2', makeUser('u1')), ForbiddenException);
 });
 
 test('a non-elevated caller with no linked employee profile is rejected, not given a record', async () => {
-  const controller = makeController({ canSeeAll: false, teamMemberId: null });
+  const controller = makeController({ canSeeAll: false, resolvedMemberId: null });
   await assert.rejects(() => controller.findOne('ws-1', makeUser('u1')), ForbiddenException);
 });
 

@@ -3,7 +3,7 @@ import { IsUuidLike } from '../../../common/is-uuid-like';
 
 export class CreateWorkProgressUpdateDto {
   @IsUuidLike()
-  teamMemberId: string;
+  userId: string;
 
   @IsOptional()
   @IsUuidLike()

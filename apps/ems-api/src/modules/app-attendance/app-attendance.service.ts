@@ -315,7 +315,7 @@ export class AppAttendanceService {
           accuracy: dto.accuracy ?? null,
           machineNo: 1000,
           deviceUserCode: employeeCode,
-          teamMemberId: userId,
+          userId,
           scannedAt,
           receivedAt: new Date(),
           workDate,
@@ -357,7 +357,7 @@ export class AppAttendanceService {
         // status or attendance flags -- that already happened, correctly,
         // when the original row was first inserted.
         const existing = await scanRepo.findOne({
-          where: { teamMemberId: userId, clientRequestId: dto.clientRequestId },
+          where: { userId, clientRequestId: dto.clientRequestId },
         });
         if (!existing) {
           throw new InternalServerErrorException(
@@ -444,7 +444,7 @@ export class AppAttendanceService {
   //      string) so a client that sends a timestamp instead of a bare
   //      date still compares equal to the bare 'YYYY-MM-DD' strings
   //      TypeORM returns for the `date`-typed `work_date` column.
-  //   4. scanRepo.findOne by {teamMemberId, clientRequestId} -- BEFORE any
+  //   4. scanRepo.findOne by {userId, clientRequestId} -- BEFORE any
   //      pending-state check, per v110's own correction of the v109 bug
   //      (a retry of an already-committed request must never be told
   //      "already resolved" instead of getting its own event back).
@@ -514,7 +514,7 @@ export class AppAttendanceService {
 
       // Step 4.
       const existingByClientRequestId = await scanRepo.findOne({
-        where: { teamMemberId: userId, clientRequestId: dto.clientRequestId },
+        where: { userId, clientRequestId: dto.clientRequestId },
       });
 
       if (existingByClientRequestId) {
@@ -547,7 +547,7 @@ export class AppAttendanceService {
       const currentWorkDate = computeWorkDate(serverTime, windowDefs);
 
       const countedRowsForUser = await scanRepo.find({
-        where: { teamMemberId: userId, counted: true, workDate: LessThan(currentWorkDate) },
+        where: { userId, counted: true, workDate: LessThan(currentWorkDate) },
         select: { id: true, source: true, scannedAt: true, workDate: true, windowCode: true },
         order: { workDate: 'ASC', scannedAt: 'ASC' },
       });
@@ -598,7 +598,7 @@ export class AppAttendanceService {
             deviceId: 'APP',
             machineNo: 1000,
             deviceUserCode: employeeCode,
-            teamMemberId: userId,
+            userId,
             scannedAt,
             receivedAt,
             workDate: pendingCheckout.workDate,
@@ -646,7 +646,7 @@ export class AppAttendanceService {
       if (insertResult.raw.length === 0) {
         // Step 13.
         const existing = await scanRepo.findOne({
-          where: { teamMemberId: userId, clientRequestId: dto.clientRequestId },
+          where: { userId, clientRequestId: dto.clientRequestId },
         });
         if (!existing) {
           throw new InternalServerErrorException(
@@ -782,11 +782,11 @@ export class AppAttendanceService {
     const currentWindow = findWindow(windowDefs, serverTime);
 
     const latestEvent = await this.scanRepo.findOne({
-      where: { teamMemberId: userId },
+      where: { userId },
       order: { scannedAt: 'DESC' },
     });
     const latestCountedEvent = await this.scanRepo.findOne({
-      where: { teamMemberId: userId, counted: true },
+      where: { userId, counted: true },
       order: { scannedAt: 'DESC' },
     });
 
@@ -812,7 +812,7 @@ export class AppAttendanceService {
     // marks `FindOptionsSelectByString` "@deprecated will be removed in
     // the next version."
     const countedRowsForUser = await this.scanRepo.find({
-      where: { teamMemberId: userId, counted: true, workDate: LessThan(currentWorkDate) },
+      where: { userId, counted: true, workDate: LessThan(currentWorkDate) },
       select: { id: true, source: true, scannedAt: true, workDate: true, windowCode: true },
       order: { workDate: 'ASC', scannedAt: 'ASC' },
     });
@@ -893,7 +893,7 @@ export class AppAttendanceService {
     // cast) does not structurally accept.
     const findOptions: FindManyOptions<DeviceScan> = {
       where: {
-        teamMemberId: userId,
+        userId,
         counted: true,
         ...buildWorkDateWhere(options),
       } as FindOptionsWhere<DeviceScan>,

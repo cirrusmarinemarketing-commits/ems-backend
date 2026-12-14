@@ -35,7 +35,7 @@ function makeController(options: { permissions?: string[]; scheduledIds?: string
 test('Technician schedule list is restricted to scheduled jobs in that user’s assignments', async () => {
   const { controller, calls } = makeController({ permissions: ['work_orders.read'], scheduledIds: ['schedule-1'] });
   const result = await controller.findAll(makeUser('tech-1'));
-  assert.deepEqual(calls.find((call) => call.method === 'assignments')?.value, { teamMemberId: 'tech-1' });
+  assert.deepEqual(calls.find((call) => call.method === 'assignments')?.value, { userId: 'tech-1' });
   assert.deepEqual(calls.find((call) => call.method === 'findByIds')?.value, ['schedule-1']);
   assert.deepEqual(result, [{ id: 'schedule-1' }]);
 });
@@ -54,7 +54,7 @@ test('empty schedule assignments return an empty list without requesting all sch
   const { controller, calls } = makeController({ permissions: ['work_orders.read'] });
   assert.deepEqual(await controller.findAll(makeUser('tech-1')), []);
   assert.deepEqual(calls, [
-    { method: 'assignments', value: { teamMemberId: 'tech-1' } },
+    { method: 'assignments', value: { userId: 'tech-1' } },
     { method: 'findByIds', value: [] },
   ]);
 });

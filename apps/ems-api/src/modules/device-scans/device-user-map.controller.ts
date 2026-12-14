@@ -20,7 +20,7 @@ export class DeviceUserMapController {
   @RequirePermission('device_scans.update')
   @Put(':deviceUserCode')
   async assign(@Param('deviceUserCode') deviceUserCode: string, @Body() dto: AssignDeviceUserMapDto) {
-    return this.service.assignDeviceUserMap(deviceUserCode, dto.teamMemberId);
+    return this.service.assignDeviceUserMap(deviceUserCode, dto.userId);
   }
 
   @UseGuards(JwtAuthGuard, PermissionGuard)

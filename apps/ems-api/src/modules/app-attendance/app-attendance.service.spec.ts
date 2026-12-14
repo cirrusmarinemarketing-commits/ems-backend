@@ -53,11 +53,11 @@ interface FakeStorageService {
 // --- Identity / record scope (Phase 5 / Phase 6 §C -- unchanged behavior,
 // re-verified fresh this round against the current source) -----------------
 
-test('getMyScans: scopes the query to the supplied userId via teamMemberId (the hr.device_scans.user_id column)', async () => {
+test('getMyScans: scopes the query to the supplied userId (the hr.device_scans.user_id column)', async () => {
   const { service, repo } = makeService();
   await service.getMyScans('user-1');
-  const where = repo.calls[0].where as { teamMemberId: string };
-  assert.equal(where.teamMemberId, 'user-1');
+  const where = repo.calls[0].where as { userId: string };
+  assert.equal(where.userId, 'user-1');
 });
 
 test('getMyScans: always filters counted = true', async () => {
@@ -70,9 +70,9 @@ test('getMyScans: always filters counted = true', async () => {
 test('getMyScans: records belonging to another user are never returned -- the query is scoped to exactly one userId', async () => {
   const { service, repo } = makeService();
   await service.getMyScans('user-1', { from: '2026-11-01' });
-  const where = repo.calls[0].where as { teamMemberId: string };
-  assert.equal(where.teamMemberId, 'user-1');
-  assert.notEqual(where.teamMemberId, 'user-2');
+  const where = repo.calls[0].where as { userId: string };
+  assert.equal(where.userId, 'user-1');
+  assert.notEqual(where.userId, 'user-2');
 });
 
 // --- Ordering / pagination / response shape (Phase 5 / Phase 6 §D --
@@ -181,7 +181,7 @@ function scanRow(overrides: Partial<DeviceScan>): DeviceScan {
     deviceId: 'APP',
     machineNo: 1000,
     deviceUserCode: '1',
-    teamMemberId: 'user-1',
+    userId: 'user-1',
     scannedAt: new Date('2026-11-02T11:00:00Z'),
     receivedAt: new Date('2026-11-02T11:00:00Z'),
     workDate: '2026-11-02',

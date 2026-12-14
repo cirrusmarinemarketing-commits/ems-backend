@@ -15,13 +15,13 @@ export class WorkProgressController {
   @RequirePermission('work_orders.read')
   @Get()
   findAll(
-    @Query('teamMemberId') teamMemberId?: string,
+    @Query('userId') userId?: string,
     @Query('projectId') projectId?: string,
     @Query('workOrderId') workOrderId?: string,
     @Query('scheduledJobId') scheduledJobId?: string,
     @Query('taskId') taskId?: string,
   ) {
-    return this.service.findAll({ teamMemberId, projectId, workOrderId, scheduledJobId, taskId });
+    return this.service.findAll({ userId, projectId, workOrderId, scheduledJobId, taskId });
   }
 
   @UseGuards(JwtAuthGuard, PermissionGuard)

@@ -30,7 +30,7 @@ export class ScheduledJobController {
   @Get()
   async findAll(@CurrentUser() user: User) {
     if (await this.canSeeAllSchedules(user.id)) return this.service.findAll();
-    const assignments = await this.workAssignmentService.findAll({ teamMemberId: user.id });
+    const assignments = await this.workAssignmentService.findAll({ userId: user.id });
     const scheduledJobIds = [...new Set(assignments.flatMap((assignment) => assignment.scheduledJobId ? [assignment.scheduledJobId] : []))];
     return this.service.findByIds(scheduledJobIds);
   }
@@ -41,7 +41,7 @@ export class ScheduledJobController {
   async findOne(@Param('id') id: string, @CurrentUser() user: User) {
     if (!(await this.canSeeAllSchedules(user.id))) {
       const assignments = await this.workAssignmentService.findAll({
-        teamMemberId: user.id,
+        userId: user.id,
         scheduledJobId: id,
       });
       if (assignments.length === 0) {

@@ -7,7 +7,7 @@ import { rethrowDbError } from '../../common/db-error.util';
 import { assertAtMostOneWorkTarget } from '../../common/work-target.util';
 
 export interface FindWorkProgressQuery {
-  teamMemberId?: string;
+  userId?: string;
   projectId?: string;
   workOrderId?: string;
   scheduledJobId?: string;
@@ -23,7 +23,7 @@ export class WorkProgressService {
 
   findAll(query: FindWorkProgressQuery = {}): Promise<WorkProgressUpdate[]> {
     const where: FindOptionsWhere<WorkProgressUpdate> = {};
-    if (query.teamMemberId) where.teamMemberId = query.teamMemberId;
+    if (query.userId) where.userId = query.userId;
     if (query.projectId) where.projectId = query.projectId;
     if (query.workOrderId) where.workOrderId = query.workOrderId;
     if (query.scheduledJobId) where.scheduledJobId = query.scheduledJobId;
@@ -38,7 +38,7 @@ export class WorkProgressService {
   async create(dto: CreateWorkProgressUpdateDto): Promise<WorkProgressUpdate> {
     assertAtMostOneWorkTarget(dto);
     const entity = this.repository.create({
-      teamMemberId: dto.teamMemberId,
+      userId: dto.userId,
       projectId: dto.projectId ?? null,
       workOrderId: dto.workOrderId ?? null,
       scheduledJobId: dto.scheduledJobId ?? null,
