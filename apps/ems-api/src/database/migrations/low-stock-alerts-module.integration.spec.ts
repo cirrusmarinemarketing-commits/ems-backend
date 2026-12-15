@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DataSource } from 'typeorm';
-import { LowStockAlertsModule1796185000000 } from './1796185000000-LowStockAlertsModule';
+import { LowStockAlertsModule1796185000000 } from '../migrations_applied/1796185000000-LowStockAlertsModule';
 
 // claude_prompt.txt ("v235 -- Low-Stock Email Alerts Implementation",
 // "§3 Database Implementation"): calls migration.up(queryRunner)/
