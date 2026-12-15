@@ -1,4 +1,4 @@
-import { IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsNumber, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
 import { AccessScope, EmploymentType } from '../../../common/enums/user.enums';
 import { IsUuidLike } from '../../../common/is-uuid-like';
 
@@ -90,4 +90,12 @@ export class UpdateUserDto {
   @IsInt()
   @Min(1)
   employeeCode?: number | null;
+
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 2 item 7: same parity reasoning as create-user.dto.ts's
+  // own field.
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  hourlyCostRate?: number | null;
 }

@@ -1,4 +1,4 @@
-import { IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsDateString, IsEmail, IsEnum, IsInt, IsNumber, IsOptional, IsString, Min, MinLength } from 'class-validator';
 import { AccessScope, EmploymentType } from '../../../common/enums/user.enums';
 
 // [Adapt ems-backend to the new core.users schema, claude_prompt.txt]
@@ -78,4 +78,15 @@ export class UpdateTeamMemberDto {
   @IsInt()
   @Min(1)
   employeeCode?: number | null;
+
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 2: same positive-rate rule as create -- but also accepts
+  // an explicit `null` to clear a previously-configured rate back to "not
+  // configured" (class-validator's @IsOptional() skips the @IsNumber()/
+  // @Min() checks for both `undefined` -- omitted -- and `null` -- explicit
+  // clear -- same existing convention as employeeCode immediately above).
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  hourlyCostRate?: number | null;
 }

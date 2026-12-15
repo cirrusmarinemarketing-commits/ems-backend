@@ -17,11 +17,17 @@ import { RequisitionsQueryDto } from './dto/requisitions-query.dto';
 // permission checks that Round 3 already put on the other endpoints."
 //
 // claude_prompt.txt ("Round 4: Approval routes"): POST :id/approve and
-// POST :id/reject are now wired. "Who is allowed to approve is not
-// decided... the approval routes are protected only by the app's
-// existing authentication (a valid logged-in user), with no permission
-// check of any kind" -- JwtAuthGuard only, deliberately no PermissionGuard
-// and no @RequirePermission on these two routes specifically.
+// POST :id/reject were originally wired with JwtAuthGuard only, no
+// PermissionGuard -- "who is allowed to approve is not decided yet."
+//
+// claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+// Requirement 3.1 item 6: that decision is now made -- both routes gained
+// PermissionGuard + @RequirePermission, same mechanism every other
+// permission-gated route in this file already uses. `requisitions.approve`
+// already existed (granted to Admin/Manager/Owner) but was never actually
+// checked anywhere until now; `requisitions.reject` is new (migration
+// 1796204000000-RequisitionRejectPermission), granted to the same three
+// roles.
 @Controller('inventory/requisitions')
 export class RequisitionsController {
   constructor(private readonly service: RequisitionsService) {}
@@ -72,13 +78,15 @@ export class RequisitionsController {
     return this.service.updateRequisition(id, dto, user.id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('requisitions.approve')
   @Post(':id/approve')
   approve(@Param('id') id: string, @CurrentUser() user: User) {
     return this.service.approveRequisition(id, user.id);
   }
 
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('requisitions.reject')
   @Post(':id/reject')
   reject(@Param('id') id: string, @CurrentUser() user: User) {
     return this.service.rejectRequisition(id, user.id);

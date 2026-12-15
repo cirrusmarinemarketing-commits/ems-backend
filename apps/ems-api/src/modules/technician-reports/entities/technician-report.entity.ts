@@ -86,6 +86,15 @@ export class TechnicianReport {
   @Column({ name: 'labor_rate', type: 'numeric', precision: 14, scale: 2, nullable: true })
   laborRate: string | null;
 
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 2 item 9: true when `laborRate` above was filled in from
+  // DEFAULT_LABOR_RATE (technician-reports.service.ts) because the
+  // technician had no core.employees.hourly_cost_rate configured at the
+  // time this report was created, rather than from their own real rate.
+  // Migration 1796203000000-TechnicianReportLaborRateFallbackFlag.
+  @Column({ name: 'labor_rate_is_fallback', type: 'boolean' })
+  laborRateIsFallback: boolean;
+
   @Column({ name: 'labor_cost', type: 'numeric', precision: 14, scale: 2, nullable: true })
   laborCost: string | null;
 

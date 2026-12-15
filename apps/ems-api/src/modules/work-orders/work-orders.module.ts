@@ -11,6 +11,9 @@ import { WorkAssignmentModule } from '../work-assignments/work-assignments.modul
 import { WorkAssignment } from '../work-assignments/entities/work-assignment.entity';
 import { AuthModule } from '../auth/auth.module';
 import { User } from '../user-access/entities/user.entity';
+import { WorkOrderQuotation } from './entities/work-order-quotation.entity';
+import { Quotation } from '../sales/quotations/entities/quotation.entity';
+import { ScheduledJob } from './scheduling/entities/scheduled-job.entity';
 
 // [Inventory addendum] work-orders/parts (work_order_parts) removed --
 // superseded by the top-level JobPartModule (operations.job_parts), wired
@@ -48,9 +51,29 @@ import { User } from '../user-access/entities/user.entity';
 // reconciled against exactly this set of user ids on create/update. Same
 // bare-entity pattern already used for WorkSession/WorkProgressUpdate
 // above, to avoid a circular module import.
+// claude_prompt.txt ("Complete Ship Repair Backend Requirements"):
+// WorkOrderQuotation/Quotation/ScheduledJob are added as bare entities
+// (same pattern/reasoning as WorkSession/WorkProgressUpdate above -- avoid
+// a circular module import) -- WorkOrderService never injects any of them
+// via @InjectRepository; it only reaches them through
+// `manager.getRepository(...)`/`this.dataSource.getRepository(...)`,
+// which works against any entity TypeORM's DataSource already knows about
+// regardless of this list. Listed here anyway for the same documentation
+// reason this file already keeps TeamMember listed for its own retained
+// View feature.
 @Module({
   imports: [
-    TypeOrmModule.forFeature([WorkOrder, WorkSession, WorkProgressUpdate, User, WorkAssignment, TeamMember]),
+    TypeOrmModule.forFeature([
+      WorkOrder,
+      WorkSession,
+      WorkProgressUpdate,
+      User,
+      WorkAssignment,
+      TeamMember,
+      WorkOrderQuotation,
+      Quotation,
+      ScheduledJob,
+    ]),
     ScheduledJobModule,
     WorkAssignmentModule,
     AuthModule,

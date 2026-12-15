@@ -83,8 +83,19 @@ export class WorkOrderController {
   async create(@Body() dto: CreateWorkOrderDto, @CurrentUser() user: User) {
     const created = await this.service.create(dto);
     const userIds = await this.resolveDesiredTechnicianIds(dto.technicianIds, created.assignedTo, user.id);
-    if (userIds.length === 0) return created;
-    await this.service.syncTechnicians(created.id, userIds, user.id);
+    if (userIds.length > 0) {
+      await this.service.syncTechnicians(created.id, userIds, user.id);
+    }
+    // [Complete Ship Repair Backend Requirements, Requirement 1] Same
+    // "complete desired collection when present at all" semantics as
+    // technicianIds above -- quotationIds is checked for `undefined`
+    // specifically (not falsy), so an explicit `[]` still runs the sync
+    // (a no-op against a brand-new Work Order, but exercised the same way
+    // update() exercises it).
+    if (dto.quotationIds !== undefined) {
+      await this.service.syncQuotations(created.id, dto.quotationIds);
+    }
+    if (userIds.length === 0 && dto.quotationIds === undefined) return created;
     return this.service.findOne(created.id);
   }
 
@@ -133,8 +144,19 @@ export class WorkOrderController {
     // merged. Omitted entirely (undefined) means this PATCH doesn't touch
     // technicians at all, so every existing caller that doesn't send the
     // field (or any future one) leaves assignments exactly as they were.
-    if (dto.technicianIds === undefined) return updated;
-    await this.service.syncTechnicians(id, dto.technicianIds, user.id);
+    let technicianSyncRan = false;
+    if (dto.technicianIds !== undefined) {
+      await this.service.syncTechnicians(id, dto.technicianIds, user.id);
+      technicianSyncRan = true;
+    }
+    // [Complete Ship Repair Backend Requirements, Requirement 1] Same
+    // "complete desired collection when present, untouched when omitted"
+    // semantics as technicianIds -- a separate, independent field, so a
+    // PATCH can update either, both, or neither in one call.
+    if (dto.quotationIds !== undefined) {
+      await this.service.syncQuotations(id, dto.quotationIds);
+    }
+    if (!technicianSyncRan && dto.quotationIds === undefined) return updated;
     return this.service.findOne(id);
   }
 

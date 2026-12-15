@@ -81,6 +81,16 @@ export class CreateWorkOrderDto {
   @IsUuidLike({ each: true })
   technicianIds?: string[];
 
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 1: same "complete desired collection when provided"
+  // convention as technicianIds above -- the full set of sales.quotations
+  // ids this Work Order should be linked to. Validated against
+  // sales.quotations by WorkOrderService.syncQuotations() before applying.
+  @IsOptional()
+  @IsArray()
+  @IsUuidLike({ each: true })
+  quotationIds?: string[];
+
   @IsOptional()
   @IsUuidLike()
   requestedBy?: string;
