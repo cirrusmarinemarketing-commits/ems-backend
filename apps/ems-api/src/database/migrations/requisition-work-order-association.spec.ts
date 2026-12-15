@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RequisitionWorkOrderAssociation1796194000000 } from './1796194000000-RequisitionWorkOrderAssociation';
+import { RequisitionWorkOrderAssociation1796194000000 } from '../migrations_applied/1796194000000-RequisitionWorkOrderAssociation';
 
 test('Requisition Work Order migration adds nullable FK with SET NULL and index, and down removes only those objects', async () => {
   const statements: string[] = [];

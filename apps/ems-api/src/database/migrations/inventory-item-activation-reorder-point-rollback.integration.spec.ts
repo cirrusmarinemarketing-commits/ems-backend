@@ -1,7 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { DataSource } from 'typeorm';
-import { InventoryItemActivationAndReorderPoint1796183000000 } from './1796183000000-InventoryItemActivationAndReorderPoint';
+import { InventoryItemActivationAndReorderPoint1796183000000 } from '../migrations_applied/1796183000000-InventoryItemActivationAndReorderPoint';
 
 // [v231-R1 -- Migration Rollback Safety and Backend Regression Failure
 // Investigation], Objective 1: exercises the migration's up()/down()
