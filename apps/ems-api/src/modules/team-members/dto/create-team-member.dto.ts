@@ -1,4 +1,4 @@
-import { IsDateString, IsEmail, IsEnum, IsInt, IsOptional, IsString, Min, MinLength } from 'class-validator';
+import { IsDateString, IsEmail, IsEnum, IsInt, IsNumber, IsOptional, IsString, Min, MinLength } from 'class-validator';
 import { IsUuidLike } from '../../../common/is-uuid-like';
 import { AccessScope, EmploymentType } from '../../../common/enums/user.enums';
 
@@ -60,6 +60,18 @@ export class CreateTeamMemberDto {
   @IsInt()
   @Min(1)
   employeeCode?: number;
+
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 2: optional -- a person may be created with no configured
+  // rate at all (requirement 9's explicit "employees whose rate has not
+  // been configured" case). Enforced non-negative at the DB level
+  // (chk_employees_hourly_cost_rate_non_negative); mirrored here so an
+  // obviously-invalid value is rejected with a clean 400 before it ever
+  // reaches the database.
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  hourlyCostRate?: number;
 
   // [Adapt ems-backend to the new core.users schema] No longer conditional
   // on newUserAccount (that concept is gone) -- assigns one role to the

@@ -82,6 +82,18 @@ export class CreateScheduledJobDto {
   @IsUuidLike()
   projectId?: string;
 
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 3.2: "ensure scheduled jobs created for a work order are
+  // linked to that work order" -- a plain optional field, same pattern as
+  // projectId/clientId above. Not validated against operations.work_orders
+  // existing here (ScheduledJobService.create() is a bare repository
+  // insert, same as before this round) -- an invalid id surfaces as a
+  // clean FK-violation 409 via the existing rethrowDbError() path, same
+  // treatment every other FK column on this DTO already gets.
+  @IsOptional()
+  @IsUuidLike()
+  workOrderId?: string;
+
   @IsOptional()
   @IsArray()
   @IsString({ each: true })

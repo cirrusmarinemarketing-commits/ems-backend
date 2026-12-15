@@ -63,6 +63,18 @@ export class ScheduledJob {
   @Column({ name: 'project_id', type: 'uuid', nullable: true })
   projectId: string | null;
 
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 3.2: new, nullable (migration 1796201000000-
+  // ScheduledJobWorkOrderLink), ON DELETE SET NULL -- establishes the
+  // relationship WorkOrderService.cancelScheduledJobsForWorkOrder() needs
+  // to find "every scheduled job belonging to this work order" when the
+  // work order transitions to cancelled. See that migration's own comment
+  // for why this reverses DATABASE_V3.md's prior "confirmed distinct,
+  // unlinked concepts" documentation -- a deliberate, task-authorized
+  // decision, not a contradiction left unexplained.
+  @Column({ name: 'work_order_id', type: 'uuid', nullable: true })
+  workOrderId: string | null;
+
   @Column({ name: 'required_skills', type: 'text', array: true, nullable: true })
   requiredSkills: string[] | null;
 

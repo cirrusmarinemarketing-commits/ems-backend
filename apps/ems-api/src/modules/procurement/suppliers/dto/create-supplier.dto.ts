@@ -1,6 +1,8 @@
-import { IsEnum, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Type } from 'class-transformer';
+import { IsArray, IsEnum, IsNumber, IsOptional, IsString, Max, Min, ValidateNested } from 'class-validator';
 import { IsUuidLike } from '../../../../common/is-uuid-like';
 import { SupplierStatus } from '../entities/supplier.entity';
+import { SupplierBankAccountPayloadDto } from './supplier-bank-account-payload.dto';
 
 export class CreateSupplierDto {
   @IsString()
@@ -78,4 +80,19 @@ export class CreateSupplierDto {
 
   @IsUuidLike()
   createdBy: string;
+
+  // claude_prompt.txt ("Implement Supplier Create and Update APIs"): both
+  // optional -- a supplier may be created with no bank accounts/brands at
+  // all (test 1). When provided, every item is inserted (no `id` is ever
+  // honored here; create() never updates an existing row).
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => SupplierBankAccountPayloadDto)
+  bankAccounts?: SupplierBankAccountPayloadDto[];
+
+  @IsOptional()
+  @IsArray()
+  @IsUuidLike({ each: true })
+  brandIds?: string[];
 }

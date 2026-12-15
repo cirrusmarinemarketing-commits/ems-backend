@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsArray, IsEnum, IsNumber, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsEmail, IsEnum, IsNotEmpty, IsNumber, IsOptional, IsString } from 'class-validator';
 import { IsUuidLike } from '../../../../common/is-uuid-like';
 
 // Clients page (ems-frontend): a blank text input submits '' , not undefined
@@ -34,7 +34,16 @@ export enum PipelineStage {
 // trigger-maintained from crm.interactions (crm.recompute_client_contact_dates)
 // and must never be set directly (DATABASE_V3.md §10, §29).
 export class CreateClientDto {
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 4.1: "name must be required and non-empty." `@IsString()`
+  // alone (the pre-existing decorator) already rejects a missing/non-
+  // string `name` -- the confirmed gap was specifically an EMPTY string
+  // (`''` passes `@IsString()`, since it IS a string). `@IsNotEmpty()`
+  // closes that; deliberately NOT given the `emptyToNull` transform every
+  // optional field below has, since `name` is required -- turning `''`
+  // into `null` would make it valid-but-missing instead of rejected.
   @IsString()
+  @IsNotEmpty()
   name: string;
 
   @IsOptional()
@@ -42,9 +51,19 @@ export class CreateClientDto {
   @IsString()
   companyName?: string;
 
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 4.1: "email must be validated with @IsEmail() when
+  // provided... optional email values should follow the project's
+  // established optional-field conventions" -- `@IsOptional()` +
+  // `emptyToNull` are both kept exactly as before (a blank input still
+  // becomes `null`, not a validation error, matching every other optional
+  // field on this DTO); only the previous plain `@IsString()` is replaced
+  // with `@IsEmail()`, matching the established convention already used
+  // elsewhere in this codebase (team-members/user-access DTOs' own
+  // `@IsOptional() @IsEmail() email?: string;`).
   @IsOptional()
   @Transform(emptyToNull)
-  @IsString()
+  @IsEmail()
   email?: string;
 
   @IsOptional()

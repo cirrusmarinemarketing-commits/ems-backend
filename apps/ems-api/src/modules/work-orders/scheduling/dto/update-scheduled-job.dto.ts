@@ -70,6 +70,13 @@ export class UpdateScheduledJobDto {
   @IsUuidLike()
   projectId?: string;
 
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 3.2: same semantics as create-scheduled-job.dto.ts's own
+  // field.
+  @IsOptional()
+  @IsUuidLike()
+  workOrderId?: string;
+
   @IsOptional()
   @IsArray()
   @IsString({ each: true })

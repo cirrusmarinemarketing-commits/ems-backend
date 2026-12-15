@@ -59,6 +59,7 @@ export class TeamMemberService {
       employee_code: string | null;
       start_date: string | null;
       employment_type: string | null;
+      hourly_cost_rate: string | null;
     }[] = await this.dataSource.query(
       `
       SELECT
@@ -76,7 +77,8 @@ export class TeamMemberService {
         p.country,
         e.employee_code,
         e.start_date,
-        e.employment_type
+        e.employment_type,
+        e.hourly_cost_rate
       FROM core.users u
       LEFT JOIN core.departments d ON d.id = u.department_id
       LEFT JOIN core.user_accounts a ON a.user_id = u.id
@@ -105,6 +107,14 @@ export class TeamMemberService {
       row.employeeCode = d?.employee_code == null ? null : Number(d.employee_code);
       row.startDate = d?.start_date ?? null;
       row.employmentType = d?.employment_type ?? null;
+      // [Complete Ship Repair Backend Requirements, Requirement 2] "Ensure
+      // each team member receives the rate belonging to the correct
+      // employee identity" -- this join is already keyed by `e.user_id =
+      // u.id` (one core.employees row per core.users row, enforced by
+      // core.employees' own UNIQUE(user_id)), so there is no ambiguity to
+      // resolve here: `d` IS this exact person's own employee row, or
+      // nothing at all if they have no core.employees row yet.
+      row.hourlyCostRate = d?.hourly_cost_rate == null ? null : Number(d.hourly_cost_rate);
     }
 
     return rows;
@@ -262,10 +272,15 @@ export class TeamMemberService {
 
         // Employee record: create only when employment information is
         // supplied (same condition as UserAccessService.createUser()).
+        // [Complete Ship Repair Backend Requirements, Requirement 2]
+        // hourlyCostRate joins this same condition -- a person created
+        // with ONLY a rate and nothing else still needs a core.employees
+        // row to hold it.
         const hasEmployeeData =
           dto.employeeCode !== undefined ||
           dto.employmentType !== undefined ||
-          dto.startDate !== undefined;
+          dto.startDate !== undefined ||
+          dto.hourlyCostRate !== undefined;
 
         if (hasEmployeeData) {
           await manager.query(
@@ -277,6 +292,7 @@ export class TeamMemberService {
               start_date,
               employment_type,
               employment_status,
+              hourly_cost_rate,
               created_at,
               updated_at
             )
@@ -287,11 +303,12 @@ export class TeamMemberService {
               $3,
               $4,
               'active',
+              $5,
               NOW(),
               NOW()
             )
             `,
-            [id, dto.employeeCode ?? null, dto.startDate ?? null, dto.employmentType ?? null],
+            [id, dto.employeeCode ?? null, dto.startDate ?? null, dto.employmentType ?? null, dto.hourlyCostRate ?? null],
           );
         }
       } catch (err) {
@@ -408,12 +425,28 @@ export class TeamMemberService {
         // Explicit `undefined` checks (not COALESCE) so an explicit
         // `employeeCode: null` actually clears it, matching this
         // method's existing, tested clear-via-null behavior.
-        if (dto.employeeCode !== undefined || dto.startDate !== undefined || dto.employmentType !== undefined) {
-          const employees: { employee_code: string | null; start_date: string | null; employment_type: string | null }[] =
-            await manager.query(
-              `SELECT employee_code, start_date, employment_type FROM core.employees WHERE user_id = $1`,
-              [id],
-            );
+        // [Complete Ship Repair Backend Requirements, Requirement 2]
+        // hourlyCostRate joins this same condition/precondition --
+        // consistent with employeeCode/startDate/employmentType
+        // immediately above, a rate can only be set through this route
+        // once a core.employees row already exists (same "update, never
+        // create, here" limitation this block already had before this
+        // round; unchanged, not introduced by this task).
+        if (
+          dto.employeeCode !== undefined ||
+          dto.startDate !== undefined ||
+          dto.employmentType !== undefined ||
+          dto.hourlyCostRate !== undefined
+        ) {
+          const employees: {
+            employee_code: string | null;
+            start_date: string | null;
+            employment_type: string | null;
+            hourly_cost_rate: string | null;
+          }[] = await manager.query(
+            `SELECT employee_code, start_date, employment_type, hourly_cost_rate FROM core.employees WHERE user_id = $1`,
+            [id],
+          );
 
           if (employees.length) {
             const current = employees[0];
@@ -424,6 +457,7 @@ export class TeamMemberService {
                 employee_code = $2,
                 start_date = $3,
                 employment_type = $4,
+                hourly_cost_rate = $5,
                 updated_at = NOW()
               WHERE user_id = $1
               `,
@@ -432,6 +466,7 @@ export class TeamMemberService {
                 dto.employeeCode !== undefined ? dto.employeeCode : current.employee_code,
                 dto.startDate !== undefined ? dto.startDate : current.start_date,
                 dto.employmentType !== undefined ? dto.employmentType : current.employment_type,
+                dto.hourlyCostRate !== undefined ? dto.hourlyCostRate : current.hourly_cost_rate,
               ],
             );
           }

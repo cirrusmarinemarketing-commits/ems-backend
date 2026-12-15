@@ -570,10 +570,14 @@ export class UserAccessService {
 
       // Employee record:
       // Create only when employment information is supplied.
+      // [Complete Ship Repair Backend Requirements, Requirement 2 item 7]
+      // hourlyCostRate joins this same condition -- same reasoning as
+      // TeamMemberService.create()'s own identical change.
       const hasEmployeeData =
         dto.employeeCode !== undefined ||
         dto.employmentType !== undefined ||
-        dto.startDate !== undefined;
+        dto.startDate !== undefined ||
+        dto.hourlyCostRate !== undefined;
 
       if (hasEmployeeData) {
         await tx.query(
@@ -585,6 +589,7 @@ export class UserAccessService {
             start_date,
             employment_type,
             employment_status,
+            hourly_cost_rate,
             created_at,
             updated_at
           )
@@ -595,6 +600,7 @@ export class UserAccessService {
             $3,
             $4,
             'active',
+            $5,
             NOW(),
             NOW()
           )
@@ -604,6 +610,7 @@ export class UserAccessService {
             dto.employeeCode ?? null,
             dto.startDate ?? null,
             dto.employmentType ?? null,
+            dto.hourlyCostRate ?? null,
           ],
         );
       }
@@ -825,6 +832,11 @@ export class UserAccessService {
             );
 
           if (employees.length) {
+            // [Complete Ship Repair Backend Requirements, Requirement 2
+            // item 7] hourly_cost_rate joins the same COALESCE pattern as
+            // every other field here -- same existing "update, never
+            // clear-via-null, through this particular route" behavior
+            // this block already had before this round, unchanged.
             await manager.query(
               `
               UPDATE core.employees
@@ -832,6 +844,7 @@ export class UserAccessService {
                 employee_code = COALESCE($2, employee_code),
                 start_date = COALESCE($3, start_date),
                 employment_type = COALESCE($4, employment_type),
+                hourly_cost_rate = COALESCE($5, hourly_cost_rate),
                 updated_at = NOW()
               WHERE user_id = $1
               `,
@@ -840,6 +853,7 @@ export class UserAccessService {
                 dto.employeeCode ?? null,
                 dto.startDate ?? null,
                 dto.employmentType ?? null,
+                dto.hourlyCostRate ?? null,
               ],
             );
           }

@@ -7,6 +7,7 @@ import {
   IsEmail,
   IsEnum,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -114,6 +115,16 @@ export class CreateUserDto {
   @IsInt()
   @Min(1)
   employeeCode?: number;
+
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 2 item 7: this route already manages core.employees data
+  // (employeeCode/startDate/employmentType above), so it gets the same
+  // field TeamMemberService's own create() does -- "same person fields on
+  // both" (the entity comment's own documented parity principle).
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  hourlyCostRate?: number;
 
   // Legacy: support assigning a single role
   @IsOptional()

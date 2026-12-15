@@ -54,6 +54,13 @@ export class UpdateWorkOrderDto {
   @IsUuidLike({ each: true })
   technicianIds?: string[];
 
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 1: same semantics as create-work-order.dto.ts's own field.
+  @IsOptional()
+  @IsArray()
+  @IsUuidLike({ each: true })
+  quotationIds?: string[];
+
   @IsOptional()
   @IsUuidLike()
   requestedBy?: string;

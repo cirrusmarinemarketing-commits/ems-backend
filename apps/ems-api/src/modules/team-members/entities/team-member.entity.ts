@@ -120,6 +120,18 @@ export class TeamMember {
 
   isActive: boolean;
 
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 2: "Include hourlyCostRate in the GET /team-members
+  // response." Lives on core.employees.hourly_cost_rate (migration
+  // 1796202000000-EmployeeHourlyCostRate) -- not a @Column here, same
+  // plain-property pattern as employmentType/startDate above, composed in
+  // by TeamMemberService.composeTeamMembers(). `null` means "not
+  // configured for this employee" (an explicit, identifiable state, never
+  // silently treated as a real rate of 0) -- see
+  // technician-reports.service.ts's own DEFAULT_LABOR_RATE fallback for
+  // where that distinction actually matters downstream.
+  hourlyCostRate: number | null;
+
   // [Adapt ems-backend to the new core.users schema] external_subject --
   // new people get NULL here (nothing in the username/password login path
   // needs a value). Not part of the API response (never was).
@@ -151,6 +163,7 @@ export class TeamMember {
       employeeCode: this.employeeCode,
       isTechnician: this.isTechnician,
       isActive: this.isActive,
+      hourlyCostRate: this.hourlyCostRate,
       createdAt: this.createdAt,
       updatedAt: this.updatedAt,
     };

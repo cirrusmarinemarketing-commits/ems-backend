@@ -1,6 +1,6 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, IsNull, Repository } from 'typeorm';
+import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { WorkOrder } from './entities/work-order.entity';
 import { CreateWorkOrderDto, WorkOrderPriority, WorkOrderStatus, WorkOrderType } from './dto/create-work-order.dto';
 import { UpdateWorkOrderDto } from './dto/update-work-order.dto';
@@ -9,6 +9,10 @@ import { WorkSession } from '../work-sessions/entities/work-session.entity';
 import { WorkProgressUpdate } from '../work-progress/entities/work-progress-update.entity';
 import { WorkAssignment } from '../work-assignments/entities/work-assignment.entity';
 import { TeamMember } from '../team-members/entities/team-member.entity';
+import { WorkOrderQuotation } from './entities/work-order-quotation.entity';
+import { Quotation } from '../sales/quotations/entities/quotation.entity';
+import { ScheduledJob } from './scheduling/entities/scheduled-job.entity';
+import { ScheduledJobStatus } from './scheduling/dto/create-scheduled-job.dto';
 
 // claude_prompt.txt ("Backend phase 2 of the ship-repair project system"),
 // Part 2, item 2: the shape of a project-scoped work-order create/update --
@@ -59,8 +63,18 @@ export interface UpdateWorkOrderForProjectInput {
 // create/edit forms -- see CreateWorkOrderDto's own comment.
 type WorkOrderWithProgressOnly = WorkOrder & { progress: number | null };
 
-export type WorkOrderWithProgress = WorkOrderWithProgressOnly & {
+type WorkOrderWithProgressAndTechnicians = WorkOrderWithProgressOnly & {
   technicians: { id: string; name: string }[];
+};
+
+// claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+// Requirement 1: `quotationIds` is, like `technicians` above, never a
+// stored column on operations.work_orders -- it's every
+// operations.work_order_quotations row pointing at this Work Order's id,
+// computed fresh on every read, same "no separate, driftable copy"
+// reasoning as `technicians`.
+export type WorkOrderWithProgress = WorkOrderWithProgressAndTechnicians & {
+  quotationIds: string[];
 };
 
 @Injectable()
@@ -143,7 +157,7 @@ export class WorkOrderService {
   // this Work Order, resolved to `{id, name}` pairs -- see the
   // WorkOrderWithProgress comment for why this is computed fresh rather
   // than stored.
-  private async attachTechnicians(workOrder: WorkOrderWithProgressOnly): Promise<WorkOrderWithProgress> {
+  private async attachTechnicians(workOrder: WorkOrderWithProgressOnly): Promise<WorkOrderWithProgressAndTechnicians> {
     const assignments = await this.workAssignmentRepository.find({ where: { workOrderId: workOrder.id } });
     if (assignments.length === 0) return { ...workOrder, technicians: [] };
     // [Adapt ems-backend to the new core.users schema] isEmployee filter
@@ -166,7 +180,7 @@ export class WorkOrderService {
   // Same rule as attachTechnicians(), batched for findAll()/findByIds() --
   // one query for every Work Order's assignments instead of one per row,
   // same pattern as attachProgressToAll() above.
-  private async attachTechniciansToAll(workOrders: WorkOrderWithProgressOnly[]): Promise<WorkOrderWithProgress[]> {
+  private async attachTechniciansToAll(workOrders: WorkOrderWithProgressOnly[]): Promise<WorkOrderWithProgressAndTechnicians[]> {
     if (workOrders.length === 0) return [];
     const assignments = await this.workAssignmentRepository.find({
       where: workOrders.map((w) => ({ workOrderId: w.id })),
@@ -188,6 +202,139 @@ export class WorkOrderService {
       byWorkOrder.set(a.workOrderId, list);
     }
     return workOrders.map((w) => ({ ...w, technicians: byWorkOrder.get(w.id) ?? [] }));
+  }
+
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 1: every operations.work_order_quotations row pointing at
+  // this Work Order, resolved to bare quotation ids -- same "computed
+  // fresh on every read" treatment as attachTechnicians() above, just
+  // without a name to resolve (a quotation has no single display name the
+  // way a technician has; the caller already has /sales/quotations/:id for
+  // detail if it needs more than the id).
+  private async attachQuotations(workOrder: WorkOrderWithProgressAndTechnicians): Promise<WorkOrderWithProgress> {
+    const links = await this.dataSource.getRepository(WorkOrderQuotation).find({ where: { workOrderId: workOrder.id } });
+    return { ...workOrder, quotationIds: links.map((l) => l.quotationId) };
+  }
+
+  private async attachQuotationsToAll(workOrders: WorkOrderWithProgressAndTechnicians[]): Promise<WorkOrderWithProgress[]> {
+    if (workOrders.length === 0) return [];
+    const links = await this.dataSource.getRepository(WorkOrderQuotation).find({
+      where: { workOrderId: In(workOrders.map((w) => w.id)) },
+    });
+    const byWorkOrder = new Map<string, string[]>();
+    for (const link of links) {
+      const list = byWorkOrder.get(link.workOrderId) ?? [];
+      list.push(link.quotationId);
+      byWorkOrder.set(link.workOrderId, list);
+    }
+    return workOrders.map((w) => ({ ...w, quotationIds: byWorkOrder.get(w.id) ?? [] }));
+  }
+
+  // [Complete Supplier Create and Update APIs, reused idiom] "Validate all
+  // referenced [ids] before applying changes" -- checked against whichever
+  // EntityManager the caller is already inside a transaction with.
+  private async assertQuotationIdsExist(manager: EntityManager, quotationIds: string[]): Promise<void> {
+    if (quotationIds.length === 0) return;
+    const found = await manager.getRepository(Quotation).find({ where: { id: In(quotationIds) } });
+    const foundIds = new Set(found.map((q) => q.id));
+    const missing = quotationIds.filter((id) => !foundIds.has(id));
+    if (missing.length > 0) {
+      throw new BadRequestException({ error: `Invalid quotationIds (no such quotation): ${missing.join(', ')}` });
+    }
+  }
+
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 1: reconciles this Work Order's
+  // operations.work_order_quotations rows to EXACTLY `desiredQuotationIds`
+  // -- same diff-add/diff-remove shape as syncTechnicians() above, so
+  // calling this twice with the same set (or a set containing the same id
+  // more than once -- `desired` is a Set) is a true no-op/idempotent
+  // insert, never a duplicate-row attempt against
+  // uq_work_order_quotations_pair. Unlike syncTechnicians(), this always
+  // runs inside its OWN transaction when no `manager` is supplied (not
+  // just when createForProject()/updateForProject() pass one in) --
+  // Requirement 1's own test list explicitly asks for "transaction
+  // rollback on failure" as a property of this feature itself, not only
+  // of whichever caller happens to already be inside a transaction.
+  async syncQuotations(workOrderId: string, desiredQuotationIds: string[], manager?: EntityManager): Promise<void> {
+    if (manager) {
+      await this.syncQuotationsWithManager(manager, workOrderId, desiredQuotationIds);
+      return;
+    }
+    try {
+      await this.dataSource.transaction((txManager) =>
+        this.syncQuotationsWithManager(txManager, workOrderId, desiredQuotationIds),
+      );
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
+      rethrowDbError(err);
+    }
+  }
+
+  private async syncQuotationsWithManager(
+    manager: EntityManager,
+    workOrderId: string,
+    desiredQuotationIds: string[],
+  ): Promise<void> {
+    const repo = manager.getRepository(WorkOrderQuotation);
+    const desired = new Set(desiredQuotationIds);
+    await this.assertQuotationIdsExist(manager, [...desired]);
+
+    const existing = await repo.find({ where: { workOrderId } });
+    const existingByQuotationId = new Map(existing.map((l) => [l.quotationId, l]));
+
+    const toAdd = [...desired].filter((id) => !existingByQuotationId.has(id));
+    const toRemove = existing.filter((l) => !desired.has(l.quotationId));
+
+    if (toRemove.length > 0) {
+      await repo.delete({ id: In(toRemove.map((l) => l.id)) });
+    }
+    if (toAdd.length > 0) {
+      const rows = toAdd.map((quotationId) => repo.create({ workOrderId, quotationId }));
+      await repo.save(rows);
+    }
+  }
+
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 3.2: "When a work order transitions to cancelled,
+  // automatically cancel all associated scheduled jobs that have not
+  // checked in. Preserve the status of jobs that have already checked in."
+  //
+  // "Checked in" is determined the same way the backend_ship_repair_audit
+  // round confirmed it already is elsewhere in this codebase: a
+  // hr.work_sessions row existing for that scheduled_job_id (checkInAt is
+  // NOT NULL on every such row by construction -- see
+  // work-session.entity.ts -- so mere existence of the row is sufficient,
+  // no separate "has it got a check-in timestamp" check is needed). A
+  // ScheduledJob's own `status` column is NOT used for this -- it is only
+  // ever written at check-OUT/confirm-job-status time (WorkSessionService.
+  // confirmJobStatus()), never at check-in, so it cannot distinguish
+  // "not started" from "checked in, still in progress."
+  //
+  // `Not(ScheduledJobStatus.CANCELLED)` in the initial fetch is what makes
+  // this idempotent/safe to call on every cancelling update, not just the
+  // first one ("avoid repeatedly changing already-cancelled jobs" --
+  // requirement 3.2's own wording): an already-cancelled job is excluded
+  // from the candidate set entirely, so it is never re-written and never
+  // re-enters `toCancelIds` even if this method is somehow invoked twice
+  // for the same work order.
+  private async cancelScheduledJobsForWorkOrder(manager: EntityManager, workOrderId: string): Promise<void> {
+    const scheduledJobRepo = manager.getRepository(ScheduledJob);
+    const candidates = await scheduledJobRepo.find({
+      where: { workOrderId, status: Not(ScheduledJobStatus.CANCELLED) },
+    });
+    if (candidates.length === 0) return;
+
+    const jobIds = candidates.map((j) => j.id);
+    const checkedInRows: { scheduled_job_id: string }[] = await manager.query(
+      `SELECT DISTINCT scheduled_job_id FROM hr.work_sessions WHERE scheduled_job_id = ANY($1::uuid[])`,
+      [jobIds],
+    );
+    const checkedInIds = new Set(checkedInRows.map((r) => r.scheduled_job_id));
+    const toCancelIds = jobIds.filter((id) => !checkedInIds.has(id));
+    if (toCancelIds.length === 0) return;
+
+    await scheduledJobRepo.update({ id: In(toCancelIds) }, { status: ScheduledJobStatus.CANCELLED });
   }
 
   // [Multi-technician assignment] Reconciles this Work Order's
@@ -240,14 +387,16 @@ export class WorkOrderService {
   async findAll(): Promise<WorkOrderWithProgress[]> {
     const workOrders = await this.workOrderRepository.find({ order: { createdAt: 'DESC' } });
     const withProgress = await this.attachProgressToAll(workOrders);
-    return this.attachTechniciansToAll(withProgress);
+    const withTechnicians = await this.attachTechniciansToAll(withProgress);
+    return this.attachQuotationsToAll(withTechnicians);
   }
 
   async findOne(id: string): Promise<WorkOrderWithProgress | null> {
     const workOrder = await this.workOrderRepository.findOne({ where: { id } });
     if (!workOrder) return null;
     const withProgress = await this.attachProgress(workOrder);
-    return this.attachTechnicians(withProgress);
+    const withTechnicians = await this.attachTechnicians(withProgress);
+    return this.attachQuotations(withTechnicians);
   }
 
   // [Visibility fix] Used by WorkOrderController.findAll() to scope a
@@ -260,14 +409,15 @@ export class WorkOrderService {
     if (ids.length === 0) return [];
     const workOrders = await this.workOrderRepository.find({ where: { id: In(ids) }, order: { createdAt: 'DESC' } });
     const withProgress = await this.attachProgressToAll(workOrders);
-    return this.attachTechniciansToAll(withProgress);
+    const withTechnicians = await this.attachTechniciansToAll(withProgress);
+    return this.attachQuotationsToAll(withTechnicians);
   }
 
   async create(dto: CreateWorkOrderDto): Promise<WorkOrderWithProgress> {
-    // technicianIds isn't a WorkOrder column -- WorkOrderController handles
-    // it separately via syncTechnicians() once the row (and its real id)
-    // exists.
-    const { technicianIds: _technicianIds, ...rest } = dto;
+    // technicianIds/quotationIds aren't WorkOrder columns --
+    // WorkOrderController handles them separately via syncTechnicians()/
+    // syncQuotations() once the row (and its real id) exists.
+    const { technicianIds: _technicianIds, quotationIds: _quotationIds, ...rest } = dto;
     try {
       // actualCost is never set here -- operations.recompute_work_order_
       // actual_cost() maintains it entirely from job_parts; the row is
@@ -280,7 +430,7 @@ export class WorkOrderService {
         estimatedCost: rest.estimatedCost?.toString(),
       });
       const saved = await this.workOrderRepository.save(entity);
-      return { ...(await this.attachProgress(saved)), technicians: [] };
+      return { ...(await this.attachProgress(saved)), technicians: [], quotationIds: [] };
     } catch (err) {
       rethrowDbError(err);
     }
@@ -296,6 +446,17 @@ export class WorkOrderService {
   // "reject, don't guess" pattern TechnicianReportService already uses for
   // "you must check out before creating a report" (§17/§40), not a new
   // workflow.
+  // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+  // Requirement 3.2: now wrapped in a transaction (was a bare
+  // `repository.update()` before this round) specifically so that, when
+  // this PATCH sets status to cancelled, the Work Order's own status write
+  // and the scheduled-job cancellation cascade either both commit or
+  // neither does -- "transaction handling so that work-order cancellation
+  // and scheduled-job cancellation remain consistent." The cascade only
+  // ever runs when `dto.status === CANCELLED` is actually present on THIS
+  // request (not merely "the work order happens to already be cancelled"),
+  // matching the open-session COMPLETED guard immediately above's own
+  // "only when this request is actually setting status to X" convention.
   async update(id: string, dto: UpdateWorkOrderDto): Promise<WorkOrderWithProgress | null> {
     if (dto.status === WorkOrderStatus.COMPLETED) {
       const openSession = await this.workSessionRepository.findOne({
@@ -307,20 +468,26 @@ export class WorkOrderService {
         );
       }
     }
-    // technicianIds isn't a WorkOrder column -- WorkOrderController
-    // reconciles it separately via syncTechnicians(), same as create().
-    const { technicianIds: _technicianIds, ...rest } = dto;
+    // technicianIds/quotationIds aren't WorkOrder columns --
+    // WorkOrderController reconciles them separately via syncTechnicians()/
+    // syncQuotations(), same as create().
+    const { technicianIds: _technicianIds, quotationIds: _quotationIds, ...rest } = dto;
     try {
-      // actualCost is never written here either -- see create() above.
-      await this.workOrderRepository.update(
-        { id },
-        {
-          ...rest,
-          estimatedHours: rest.estimatedHours?.toString(),
-          actualHours: rest.actualHours?.toString(),
-          estimatedCost: rest.estimatedCost?.toString(),
-        },
-      );
+      await this.dataSource.transaction(async (manager) => {
+        // actualCost is never written here either -- see create() above.
+        await manager.getRepository(WorkOrder).update(
+          { id },
+          {
+            ...rest,
+            estimatedHours: rest.estimatedHours?.toString(),
+            actualHours: rest.actualHours?.toString(),
+            estimatedCost: rest.estimatedCost?.toString(),
+          },
+        );
+        if (dto.status === WorkOrderStatus.CANCELLED) {
+          await this.cancelScheduledJobsForWorkOrder(manager, id);
+        }
+      });
     } catch (err) {
       rethrowDbError(err);
     }
@@ -345,7 +512,8 @@ export class WorkOrderService {
   async findByProjectId(projectId: string): Promise<WorkOrderWithProgress[]> {
     const workOrders = await this.workOrderRepository.find({ where: { projectId }, order: { createdAt: 'DESC' } });
     const withProgress = await this.attachProgressToAll(workOrders);
-    return this.attachTechniciansToAll(withProgress);
+    const withTechnicians = await this.attachTechniciansToAll(withProgress);
+    return this.attachQuotationsToAll(withTechnicians);
   }
 
   // claude_prompt.txt ("Backend phase 2 of the ship-repair project
@@ -442,6 +610,15 @@ export class WorkOrderService {
         await workOrderRepo.update({ id }, { ...dto });
         if (technicianIds !== undefined) {
           await this.syncTechnicians(id, technicianIds, actingUserId, manager);
+        }
+        // claude_prompt.txt ("Complete Ship Repair Backend Requirements"),
+        // Requirement 3.2: "ensure the behavior applies to every
+        // applicable work-order cancellation path" -- this project-scoped
+        // route is the second (and, per the audit, only other) path that
+        // can set a Work Order's status to cancelled, so it gets the exact
+        // same cascade, in the exact same transaction, as update() above.
+        if (dto.status === WorkOrderStatus.CANCELLED) {
+          await this.cancelScheduledJobsForWorkOrder(manager, id);
         }
       });
     } catch (err) {
