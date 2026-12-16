@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsArray, IsEnum, IsIn, IsOptional, IsString, ValidateNested } from 'class-validator';
+import { IsArray, IsEnum, IsIn, IsOptional, IsString, Matches, ValidateNested } from 'class-validator';
 import { IsUuidLike } from '../../../common/is-uuid-like';
 import { PhotoDto } from './photo.dto';
 
@@ -185,4 +185,22 @@ export class CreateTechnicianReportDto {
   @IsOptional()
   @IsIn(['draft', 'submitted'])
   status?: 'draft' | 'submitted';
+
+  // [Implement Office Daily Report enhancements, claude_prompt.txt]
+  // Office-path only -- submit a report for today or any of the previous
+  // 7 Bangkok calendar days, instead of always today. Omitted means
+  // "today in Asia/Bangkok," same as before this field existed.
+  // Deliberately a plain `YYYY-MM-DD` shape check here, not `@IsDateString()`
+  // (the decorator this DTO's own startTime/endTime fields use for full
+  // ISO datetimes, a different shape entirely) -- the actual future-date/
+  // >7-days-back/invalid-calendar-date rules are enforced in
+  // TechnicianReportService (where "today in Bangkok" is actually computed
+  // and where a technician.workOrderId-style explanatory 400 message can be
+  // raised), not duplicated here as a second source of truth.
+  // TechnicianReportService.create()'s own field-job branch never reads
+  // this field -- a field report's startTime/endTime always come from its
+  // linked Work Session, unaffected by this addition.
+  @IsOptional()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'workDate must be in YYYY-MM-DD format' })
+  workDate?: string;
 }
