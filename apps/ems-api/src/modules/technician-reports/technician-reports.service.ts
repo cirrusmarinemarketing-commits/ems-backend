@@ -12,9 +12,15 @@ import { WorkSessionService } from '../work-sessions/work-sessions.service';
 import { WorkSession } from '../work-sessions/entities/work-session.entity';
 import { WorkingScheduleService } from '../working-schedules/working-schedules.service';
 import { REGULAR_HOURS_PER_DAY } from '../../common/overtime.constant';
-import { toBangkokDateKey } from '../../common/bangkok-time.util';
+import { daysBetweenBangkokDateKeys, isValidBangkokDateKey, toBangkokDateKey } from '../../common/bangkok-time.util';
 
 const MUST_CHECK_OUT_FIRST = 'You must check out of the job before creating a Technician Report.';
+
+// [Implement Office Daily Report enhancements, claude_prompt.txt] "Allow
+// submission for today and the previous 7 calendar days." A plain
+// constant, not a config value -- the task names this number literally,
+// not as something an Admin should be able to tune.
+const OFFICE_REPORT_WORK_DATE_LOOKBACK_DAYS = 7;
 
 // [Technician two-layer check-in flow audit/fix] "Confirm job status
 // (separate step after check-out) ... and only then is the technician
@@ -227,20 +233,74 @@ export class TechnicianReportService {
     }
   }
 
-  // [Office-employee report flow] Today's hr.attendance_records row for
-  // this employee (check_in_at/check_out_at, the DERIVED daily summary a
-  // clock-in/out event already keeps in sync -- v75) -- the office path's
-  // equivalent of the Work-Order path's "resolve the completed Work
-  // Session." Bangkok-day-keyed, same convention every other
-  // day-boundary check in this codebase already uses (toBangkokDateKey,
+  // [Implement Office Daily Report enhancements, claude_prompt.txt]
+  // "Allow submission for today and the previous 7 calendar days. Reject
+  // future dates. Reject dates older than 7 days before the current
+  // Bangkok date." The ONLY place "today in Bangkok" and the lookback
+  // window are computed -- createOfficeReport() below always calls this
+  // first and uses its return value, never re-derives "today" itself.
+  // Returns the already-validated dateKey unchanged (an explicit
+  // omitted-workDate default resolves to today here, not scattered across
+  // call sites) for resolveAttendanceWindowForWorkDate() below to query
+  // against, and so the report's own startTime/endTime -- and NOT the
+  // document `date` column, which keeps its existing "now" semantics
+  // untouched, per this task's own explicit "review the existing report
+  // date field... without unintentionally changing creation timestamp
+  // behavior" instruction -- end up dated to the real work date rather
+  // than to whenever the report happened to be filed.
+  private resolveOfficeReportWorkDateKey(workDate: string | undefined): string {
+    const todayKey = toBangkokDateKey(new Date());
+    if (workDate === undefined) return todayKey;
+
+    // The DTO's own @Matches(/^\d{4}-\d{2}-\d{2}$/) already rejects the
+    // wrong SHAPE before this service method is ever reached; this
+    // catches the shape-valid-but-not-a-real-date case (e.g. "2026-02-30")
+    // that regex alone cannot -- see isValidBangkokDateKey's own comment.
+    if (!isValidBangkokDateKey(workDate)) {
+      throw new BadRequestException(`workDate "${workDate}" is not a real calendar date`);
+    }
+
+    const diffDays = daysBetweenBangkokDateKeys(todayKey, workDate);
+    if (diffDays > 0) {
+      throw new BadRequestException(`workDate cannot be in the future (today in Asia/Bangkok is ${todayKey})`);
+    }
+    if (diffDays < -OFFICE_REPORT_WORK_DATE_LOOKBACK_DAYS) {
+      throw new BadRequestException(
+        `workDate cannot be more than ${OFFICE_REPORT_WORK_DATE_LOOKBACK_DAYS} days before today (today in Asia/Bangkok is ${todayKey})`,
+      );
+    }
+    return workDate;
+  }
+
+  // [Office-employee report flow] The requested work date's own
+  // hr.attendance_records row for this employee (check_in_at/check_out_at,
+  // the DERIVED daily summary a clock-in/out event already keeps in sync --
+  // v75) -- the office path's equivalent of the Work-Order path's "resolve
+  // the completed Work Session." Bangkok-day-keyed, same convention every
+  // other day-boundary check in this codebase already uses (toBangkokDateKey,
   // WorkingScheduleService.findAsOf, ClockAttendanceService throughout).
-  private async resolveTodaysAttendanceWindow(employeeId: string): Promise<{ checkInAt: Date; checkOutAt: Date }> {
+  //
+  // [Implement Office Daily Report enhancements, claude_prompt.txt] "Keep
+  // the existing backend enforcement... validate attendance for the
+  // requested workDate" -- `workDateKey` is now a parameter (previously
+  // always `toBangkokDateKey(new Date())` inline, i.e. always today) so
+  // the exact same two-timestamp-required rule this method already
+  // enforced applies unchanged, just against whichever date was actually
+  // requested; callers resolve/validate that date via
+  // resolveOfficeReportWorkDateKey() above before ever reaching this
+  // method, so by the time this query runs, `workDateKey` is always
+  // already a real, in-range calendar date.
+  private async resolveAttendanceWindowForWorkDate(employeeId: string, workDateKey: string): Promise<{ checkInAt: Date; checkOutAt: Date }> {
     const rows: { check_in_at: Date | null; check_out_at: Date | null }[] = await this.dataSource.query(
       `SELECT check_in_at, check_out_at FROM hr.attendance_records WHERE employee_id = $1 AND date = $2`,
-      [employeeId, toBangkokDateKey(new Date())],
+      [employeeId, workDateKey],
     );
     if (rows.length === 0 || !rows[0].check_in_at || !rows[0].check_out_at) {
-      throw new ConflictException('You must clock in and clock out for today before filing a report for it.');
+      throw new ConflictException(
+        workDateKey === toBangkokDateKey(new Date())
+          ? 'You must clock in and clock out for today before filing a report for it.'
+          : `You must have clocked in and clocked out on ${workDateKey} before filing a report for that date.`,
+      );
     }
     return { checkInAt: rows[0].check_in_at, checkOutAt: rows[0].check_out_at };
   }
@@ -285,7 +345,12 @@ export class TechnicianReportService {
       );
     }
 
-    const attendance = await this.resolveTodaysAttendanceWindow(technicianId);
+    // [Implement Office Daily Report enhancements, claude_prompt.txt]
+    // "If omitted, use the current date in Asia/Bangkok" -- resolved and
+    // range-validated here, once, before the attendance lookup that
+    // depends on it.
+    const workDateKey = this.resolveOfficeReportWorkDateKey(dto.workDate);
+    const attendance = await this.resolveAttendanceWindowForWorkDate(technicianId, workDateKey);
     const startTime = dto.startTime ? new Date(dto.startTime) : attendance.checkInAt;
     const endTime = dto.endTime ? new Date(dto.endTime) : attendance.checkOutAt;
     const { hoursWorked, overtimeHours } = await this.computeHoursAndOvertime(technicianId, startTime, endTime);
@@ -307,13 +372,30 @@ export class TechnicianReportService {
         id,
         reportNumber: id,
         technicianId,
+        // [Implement Office Daily Report enhancements, claude_prompt.txt]
+        // "The report must retain the correct work date without
+        // unintentionally changing creation timestamp behavior." `date`
+        // is deliberately left as `new Date()`, unchanged -- it has always
+        // been the DOCUMENT creation timestamp (see this entity's own
+        // comment: "distinct from startTime/endTime"), not the work date,
+        // and this task does not ask for that meaning to change. The
+        // correct work date is retained instead through `startTime`/
+        // `endTime` below, which now come from `workDateKey`'s own
+        // attendance row rather than always today's.
         date: new Date(),
         startTime,
         endTime,
         hoursWorked: hoursWorked.toFixed(2),
         overtimeHours: overtimeHours.toFixed(2),
         laborRate: null,
-        photos: [],
+        // [Implement Office Daily Report enhancements, claude_prompt.txt]
+        // "Remove the current inconsistency where Office report creation
+        // forces photos: [] while updates can already save photos." Now
+        // matches create()'s own field-report line exactly
+        // (`photos: dto.photos ?? []`) -- same DTO field, same PhotoDto
+        // validation, same jsonb column, no report-kind-specific
+        // restriction left anywhere in this file.
+        photos: dto.photos ?? [],
         createdBy,
       });
       const saved = await this.technicianReportRepository.save(entity);

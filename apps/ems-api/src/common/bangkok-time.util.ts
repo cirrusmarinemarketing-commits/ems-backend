@@ -30,3 +30,34 @@ export function combineDateWithBangkokTime(instant: Date, timeOfDay: string): Da
   const normalized = timeOfDay.length === 5 ? `${timeOfDay}:00` : timeOfDay;
   return new Date(`${dateKey}T${normalized}${BANGKOK_OFFSET}`);
 }
+
+// [Implement Office Daily Report enhancements, claude_prompt.txt] A
+// `YYYY-MM-DD` date key is already a pure calendar date with no time-of-day
+// or timezone left to resolve -- genuinely validating it (rather than only
+// checking the `\d{4}-\d{2}-\d{2}` shape, which "2026-02-30" also matches)
+// means confirming it round-trips through `Date.UTC` unchanged. JS's `Date`
+// silently rolls an out-of-range day/month over into the next one
+// (`new Date(Date.UTC(2026, 1, 30))` becomes March 2, not an error), so a
+// shape-only check would let a bad date key silently become a DIFFERENT
+// real date instead of being rejected.
+export function isValidBangkokDateKey(dateKey: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) return false;
+  const [year, month, day] = dateKey.split('-').map(Number);
+  const roundTripped = new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+  return roundTripped === dateKey;
+}
+
+// Calendar-day difference between two `YYYY-MM-DD` Bangkok date keys
+// (`toKey` minus `fromKey`): positive when `toKey` is later, negative when
+// earlier. Computed off each key's own UTC midnight -- date keys are
+// already pure calendar dates, so no +07:00 offset needs to be
+// reintroduced here (re-parsing through `bangkokDateBounds` and diffing
+// real instants would work too, but would needlessly reconvert through an
+// offset this calculation never actually needs).
+export function daysBetweenBangkokDateKeys(fromKey: string, toKey: string): number {
+  const [fy, fm, fd] = fromKey.split('-').map(Number);
+  const [ty, tm, td] = toKey.split('-').map(Number);
+  const fromMs = Date.UTC(fy, fm - 1, fd);
+  const toMs = Date.UTC(ty, tm - 1, td);
+  return Math.round((toMs - fromMs) / 86_400_000);
+}
