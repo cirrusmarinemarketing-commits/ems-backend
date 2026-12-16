@@ -2,7 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BadRequestException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { StockAdjustmentsService } from './stock-adjustments.service';
-import { AdjustmentStatus } from './entities/stock-adjustment.entity';
+import { AdjustmentStatus, AdjustmentDirection, StockAdjustment } from './entities/stock-adjustment.entity';
+import { StockAdjustmentLine } from './entities/stock-adjustment-line.entity';
+import { InventoryItem } from '../items/entities/inventory-item.entity';
+import { Lot } from '../item-lots/entities/lot.entity';
 
 // [v227 -- Stock Adjustment Critical Defect Remediation, SA-1] This file
 // covers the application-level guards StockAdjustmentsService already
@@ -91,4 +94,78 @@ test('rejectAdjustment() does NOT block self-rejection -- a creator may withdraw
   const result = await service.rejectAdjustment('adj-1', 'same-user');
   assert.equal(result.status, AdjustmentStatus.REJECTED);
   assert.equal(saved.length, 1);
+});
+
+// [Implement stock increase support, claude_prompt.txt] createAdjustment()'s
+// own direction handling, isolated from the real database (see
+// stock-adjustments.direction.integration.spec.ts for the real-trigger
+// coverage of what happens AFTER create -- reservation skipped for
+// increase, positive/negative ledger entries on approval). Harness shape
+// matches this module's own existing requisitions-unit-cost-snapshot.spec.ts
+// precedent: manager.getRepository(entity) keyed by entity class,
+// dataSource.transaction(fn) just invoking fn(manager).
+function makeCreateService(itemId: string, lotId: string) {
+  const savedAdjustments: Record<string, unknown>[] = [];
+  const savedLines: Record<string, unknown>[] = [];
+  const adjustmentsRepo = {
+    create: (value: Record<string, unknown>) => value,
+    save: async (value: Record<string, unknown>) => {
+      const saved = { ...value, id: 'adj-1' };
+      savedAdjustments.push(saved);
+      return saved;
+    },
+  };
+  const linesRepo = {
+    create: (value: Record<string, unknown>) => value,
+    save: async (value: Record<string, unknown>) => {
+      const saved = { ...value, id: `line-${savedLines.length + 1}` };
+      savedLines.push(saved);
+      return saved;
+    },
+  };
+  const itemsRepo = { findOne: async () => ({ id: itemId }) };
+  const lotsRepo = { findOne: async () => ({ id: lotId }) };
+  const manager = {
+    getRepository(entity: unknown) {
+      if (entity === StockAdjustment) return adjustmentsRepo;
+      if (entity === StockAdjustmentLine) return linesRepo;
+      if (entity === InventoryItem) return itemsRepo;
+      if (entity === Lot) return lotsRepo;
+      throw new Error('Unexpected repository');
+    },
+  };
+  const dataSource = {
+    transaction: async (fn: (manager: unknown) => unknown) => fn(manager),
+  };
+  const requestExpiryService = { expireStaleRequests: async () => {} } as never;
+  const service = new StockAdjustmentsService(dataSource as never, requestExpiryService);
+  return { service, savedAdjustments };
+}
+
+test('createAdjustment(): an omitted direction defaults to DECREASE -- preserves existing API compatibility', async () => {
+  const { service, savedAdjustments } = makeCreateService('item-1', 'lot-1');
+  await service.createAdjustment(
+    { reason: 'test', lines: [{ lotId: 'lot-1', partId: 'item-1', quantity: 1 }] } as never,
+    'creator-1',
+  );
+  assert.equal(savedAdjustments.length, 1);
+  assert.equal(savedAdjustments[0].direction, AdjustmentDirection.DECREASE);
+});
+
+test('createAdjustment(): an explicit DECREASE direction is passed straight through', async () => {
+  const { service, savedAdjustments } = makeCreateService('item-1', 'lot-1');
+  await service.createAdjustment(
+    { reason: 'test', direction: AdjustmentDirection.DECREASE, lines: [{ lotId: 'lot-1', partId: 'item-1', quantity: 1 }] } as never,
+    'creator-1',
+  );
+  assert.equal(savedAdjustments[0].direction, AdjustmentDirection.DECREASE);
+});
+
+test('createAdjustment(): an explicit INCREASE direction is passed straight through, not silently defaulted', async () => {
+  const { service, savedAdjustments } = makeCreateService('item-1', 'lot-1');
+  await service.createAdjustment(
+    { reason: 'test', direction: AdjustmentDirection.INCREASE, lines: [{ lotId: 'lot-1', partId: 'item-1', quantity: 1 }] } as never,
+    'creator-1',
+  );
+  assert.equal(savedAdjustments[0].direction, AdjustmentDirection.INCREASE);
 });
