@@ -3,7 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { InventoryItem } from '../items/entities/inventory-item.entity';
 import { Lot } from '../item-lots/entities/lot.entity';
-import { StockAdjustment, AdjustmentStatus } from './entities/stock-adjustment.entity';
+import { StockAdjustment, AdjustmentStatus, AdjustmentDirection } from './entities/stock-adjustment.entity';
 import { StockAdjustmentLine } from './entities/stock-adjustment-line.entity';
 import { CreateStockAdjustmentDto } from './dto/create-stock-adjustment.dto';
 import { LotLinesSearchQueryDto } from './dto/lot-lines-search-query.dto';
@@ -65,6 +65,14 @@ export class StockAdjustmentsService {
           adjustmentsRepo.create({
             createdBy,
             status: AdjustmentStatus.PENDING,
+            // [Implement stock increase support, claude_prompt.txt]
+            // requirement 2: an omitted direction means "decrease" -- the
+            // only behavior this endpoint ever had before this round.
+            // The DB column also defaults to 'decrease' independently
+            // (defense in depth for any insert that bypasses this
+            // service), but the explicit fallback here is what every
+            // findAll()/findOne()/create() response actually reflects.
+            direction: dto.direction ?? AdjustmentDirection.DECREASE,
             reason: dto.reason,
             evidenceImagePath: dto.evidenceImagePath ?? null,
           }),
@@ -188,8 +196,16 @@ export class StockAdjustmentsService {
     try {
       // inventory.stock_adjustments_on_status_change (database trigger)
       // does the real work on this same UPDATE: rejects if now() is past
-      // expires_at, posts the negative stock_ledger rows, flips the
-      // consumed reservations.
+      // expires_at; for a DECREASE adjustment, posts the negative
+      // stock_ledger rows and flips the consumed reservations (unchanged
+      // behavior). [Implement stock increase support, claude_prompt.txt]
+      // for an INCREASE adjustment (migration
+      // 1796205000000-StockAdjustmentDirection), the same trigger instead
+      // posts one POSITIVE stock_ledger row per line directly (no
+      // reservation to consume -- requirement 5 means none was ever
+      // created at create time). This service method itself needs no
+      // branch on direction: the approval guard (pending-only,
+      // self-approval) and the save() call are identical for both.
       return await repo.save(adjustment);
     } catch (error) {
       rethrowDbError(error);
