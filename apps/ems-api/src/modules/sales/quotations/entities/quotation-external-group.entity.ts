@@ -34,6 +34,20 @@ export class QuotationExternalGroup {
   @Column({ name: 'source_name', type: 'text' })
   sourceName: string;
 
+  // claude_prompt.txt ("CHANGE 1: Link the supplier of an external group
+  // to procurement.suppliers by id"), item 1: nullable -- a group may
+  // have no linked supplier at all (item 4: an existing, pre-this-round
+  // group whose backfill found no match keeps this NULL indefinitely,
+  // and that is a valid, permanent state, not a transitional one). FK is
+  // declared in migration 1796206000000-QuotationExternalGroupSupplier
+  // (ON DELETE SET NULL, matching the exact same reference pattern
+  // inventory.lots/procurement.purchase_orders already use for this same
+  // table) -- not declared here via TypeORM relation decorators, since
+  // this module reads/writes this table entirely through raw SQL
+  // (quotations.service.ts), not the repository/relations layer.
+  @Column({ name: 'supplier_id', type: 'uuid', nullable: true })
+  supplierId: string | null;
+
   @Column({ name: 'country', type: 'text', default: '' })
   country: string;
 

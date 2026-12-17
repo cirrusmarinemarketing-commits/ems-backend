@@ -6,7 +6,7 @@ import { CreateQuotationDto } from './dto/create-quotation.dto';
 import { UpdateQuotationDto } from './dto/update-quotation.dto';
 import { rethrowDbError } from '../../../common/db-error.util';
 import { generateQuotationNumber } from './quotation-number.util';
-import { addOneMonth, bangkokToday, computeQuotationFields, isUuidLike } from './quotation-build.util';
+import { addOneMonth, bangkokToday, computeQuotationFields, isUuidLike, type BuiltGroup } from './quotation-build.util';
 import {
   hasPricedCtlCostInPayload,
   hasQuotationPart,
@@ -70,6 +70,51 @@ export class QuotationService {
         throw new BadRequestException({ error: 'projectId does not belong to the selected vesselId' });
       }
     }
+  }
+
+  // claude_prompt.txt ("CHANGE 1: Link the supplier of an external group
+  // to procurement.suppliers by id"), items 3 and 4, shared by
+  // create()/replace()/createRevision(). `existingGroup` is the group's
+  // own pre-delete row from sales.quotation_external_groups for THIS
+  // quotation (undefined when there is no such row -- either create(),
+  // where every group is necessarily brand new, or a group added during
+  // this same edit in replace() that has no existing counterpart).
+  //
+  // Rule, exactly as specified:
+  // - `g.supplierId` present -> validate the supplier exists, return its
+  //   id and its CURRENT name (the snapshot) -- regardless of whether the
+  //   group is new or existing. This is also how "choosing a supplier on
+  //   a NULL-supplier_id group sets both supplier_id and source_name"
+  //   (item 4) actually happens: there is no separate code path for it,
+  //   it is just this same branch running against an `existingGroup`.
+  // - `g.supplierId` absent AND `existingGroup` present -> keep whatever
+  //   that row already had, unchanged. Deliberately not narrowed to only
+  //   "existingGroup.supplier_id is NULL" (the one case the task states
+  //   explicitly): the same carry-forward is correct whenever supplierId
+  //   is simply not being changed this save, so an edit that touches
+  //   other fields on an ALREADY-linked group never silently drops its
+  //   existing link either.
+  // - `g.supplierId` absent AND no `existingGroup` -> a brand-new group
+  //   with no supplier chosen; rejected (item 4's first sentence).
+  private async resolveGroupSupplier(
+    runner: { query: (sql: string, params?: unknown[]) => Promise<any[]> },
+    g: Pick<BuiltGroup, 'supplierId' | 'sourceName'>,
+    existingGroup: { supplier_id: string | null; source_name: string } | undefined,
+  ): Promise<{ supplierId: string | null; sourceName: string }> {
+    if (g.supplierId) {
+      const suppliers: { name: string }[] = await runner.query(
+        `SELECT name FROM procurement.suppliers WHERE id = $1`,
+        [g.supplierId],
+      );
+      if (!suppliers[0]) {
+        throw new BadRequestException({ error: `Supplier ${g.supplierId} not found` });
+      }
+      return { supplierId: g.supplierId, sourceName: suppliers[0].name };
+    }
+    if (existingGroup) {
+      return { supplierId: existingGroup.supplier_id, sourceName: existingGroup.source_name };
+    }
+    throw new BadRequestException({ error: 'supplierId is required when creating a new external group' });
   }
 
   findAll(): Promise<Quotation[]> {
@@ -329,25 +374,32 @@ export class QuotationService {
       const partIdMap: Record<string, string> = {};
 
       for (const g of built.groups) {
+        // claude_prompt.txt ("CHANGE 1"), item 4's first sentence: every
+        // group in create() is necessarily brand new (there is no
+        // existing quotation yet), so `existingGroup` is always undefined
+        // here -- a supplierId is required for every one of them.
+        const { supplierId, sourceName } = await this.resolveGroupSupplier(queryRunner, g, undefined);
+
         const gRow: { id: string }[] = await queryRunner.query(
           `INSERT INTO sales.quotation_external_groups (
-            quotation_id, source_type, source_name, brand, country, currency,
+            quotation_id, source_type, source_name, supplier_id, brand, country, currency,
             exchange_rate, buffer_percent, exchange_rate_date,
             shipping_cost, import_tax, estimated_delivery, warranty,
             installation_included, contains_stock_items, purchase_order_id,
             po_number_snapshot, shipment_ref, sort_order, notes,
             shipping_cost_fc, import_tax_percent, transfer_fee, actual_exchange_rate
           ) VALUES (
-            $1, $2::sales.external_source_type, $3, $4, $5, $6,
-            $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-            $17, $18, $19, $20, $21, $22, $23, $24
+            $1, $2::sales.external_source_type, $3, $4, $5, $6, $7,
+            $8, $9, $10, $11, $12, $13, $14, $15, $16,
+            $17, $18, $19, $20, $21, $22, $23, $24, $25
           )
           RETURNING id`,
 
           [
             quotationId, // ใช้ id ใน create()
             g.sourceType,
-            g.sourceName,
+            sourceName,
+            supplierId,
             g.brand || null,
             g.country,
             g.currency,
@@ -590,6 +642,19 @@ export class QuotationService {
         ],
       );
 
+      // claude_prompt.txt ("CHANGE 1"), item 4: read BEFORE the delete
+      // below, so each incoming group payload can be matched against what
+      // it actually replaces -- replace() deletes every group row for
+      // this quotation and reinserts them all with fresh ids on every
+      // save (confirmed by reading this method, not assumed), so this
+      // pre-delete snapshot is the only way to know "was this already an
+      // existing group" at all; after the DELETE, that information is gone.
+      const existingGroupsRows: { id: string; supplier_id: string | null; source_name: string }[] = await queryRunner.query(
+        `SELECT id, supplier_id, source_name FROM sales.quotation_external_groups WHERE quotation_id = $1`,
+        [id],
+      );
+      const existingGroupsById = new Map(existingGroupsRows.map((row) => [row.id, { supplier_id: row.supplier_id, source_name: row.source_name }]));
+
       await queryRunner.query(`DELETE FROM sales.quotation_lines WHERE quotation_id = $1`, [id]);
       await queryRunner.query(`DELETE FROM sales.quotation_external_groups WHERE quotation_id = $1`, [id]);
 
@@ -597,25 +662,35 @@ export class QuotationService {
       const partIdMap: Record<string, string> = {};
 
       for (const g of built.groups) {
+        // `g.clientId` is the payload's own `group.id` when it was already
+        // a real, UUID-shaped id (quotation-build.util.ts's `ensureId()`
+        // only generates a fresh random one when the payload's id was
+        // absent/malformed) -- so a hit here means "this payload entry IS
+        // an existing row for this quotation," and a miss means either a
+        // brand-new group added during this edit, or a client id that
+        // does not correspond to any row this quotation actually has.
+        const existingGroup = existingGroupsById.get(g.clientId);
+        const { supplierId, sourceName } = await this.resolveGroupSupplier(queryRunner, g, existingGroup);
 
         const gRow: { id: string }[] = await queryRunner.query(
           `INSERT INTO sales.quotation_external_groups (
-            quotation_id, source_type, source_name, brand, country, currency,
+            quotation_id, source_type, source_name, supplier_id, brand, country, currency,
             exchange_rate, buffer_percent, exchange_rate_date,
             shipping_cost, import_tax, estimated_delivery, warranty,
             installation_included, contains_stock_items, purchase_order_id,
             po_number_snapshot, shipment_ref, sort_order, notes,
             shipping_cost_fc, import_tax_percent, transfer_fee, actual_exchange_rate
             ) VALUES (
-              $1, $2::sales.external_source_type, $3, $4, $5, $6,
-              $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-              $17, $18, $19, $20, $21, $22, $23, $24
+              $1, $2::sales.external_source_type, $3, $4, $5, $6, $7,
+              $8, $9, $10, $11, $12, $13, $14, $15, $16,
+              $17, $18, $19, $20, $21, $22, $23, $24, $25
             )
             RETURNING id`,
           [
             id,
             g.sourceType,
-            g.sourceName,
+            sourceName,
+            supplierId,
             g.brand || null,
             g.country,
             g.currency,
@@ -1029,9 +1104,20 @@ export class QuotationService {
       const partIdMap: Record<string, string> = {};
 
       for (const g of groups) {
+        // claude_prompt.txt ("CHANGE 1"), item 6 ("if any other code path
+        // creates or copies external groups... change it only as far as
+        // needed so it does not break"): a Revision is a straight copy of
+        // the source quotation's groups, not a user creating a new one --
+        // `supplier_id` is carried through unchanged, with no new
+        // validation added here, exactly like every other column in this
+        // same INSERT. Already present on `g` because the SELECT feeding
+        // `groups` above is `SELECT *`; without this explicit column, it
+        // would be silently dropped (NULL) on every Revision, severing the
+        // supplier link this migration just added -- a real regression
+        // requirement 6 asks to be caught, not a hypothetical one.
         const gRow: { id: string }[] = await queryRunner.query(
           `INSERT INTO sales.quotation_external_groups (
-            quotation_id, source_type, source_name, brand, country, currency,
+            quotation_id, source_type, source_name, supplier_id, brand, country, currency,
             exchange_rate, buffer_percent, exchange_rate_date,
             shipping_cost, import_tax, estimated_delivery, warranty,
             installation_included, contains_stock_items, purchase_order_id,
@@ -1039,15 +1125,16 @@ export class QuotationService {
             shipping_cost_fc, import_tax_percent, transfer_fee, actual_exchange_rate,
             group_title, delivery_not_mentioned
           ) VALUES (
-            $1, $2::sales.external_source_type, $3, $4, $5, $6,
-            $7, $8, $9, $10, $11, $12, $13, $14, $15, $16,
-            $17, $18, $19, $20, $21, $22, $23, $24, $25, $26
+            $1, $2::sales.external_source_type, $3, $4, $5, $6, $7,
+            $8, $9, $10, $11, $12, $13, $14, $15, $16,
+            $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27
           )
           RETURNING id`,
           [
             newQuotationId,
             g.source_type,
             g.source_name,
+            g.supplier_id,
             g.brand,
             g.country,
             g.currency,

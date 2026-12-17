@@ -163,6 +163,17 @@ export class ExternalGroupPayloadDto {
   @IsString()
   sourceName: string;
 
+  // claude_prompt.txt ("CHANGE 1: Link the supplier of an external group
+  // to procurement.suppliers by id"), item 4: optional at the DTO layer
+  // on purpose -- whether it is actually REQUIRED depends on whether this
+  // payload entry is a brand-new group or an update to an existing one
+  // whose supplier_id is already NULL, which only the service can know
+  // (it has to look at what already exists in the database for this
+  // quotation). See QuotationService.resolveGroupSupplier().
+  @IsOptional()
+  @IsUuidLike()
+  supplierId?: string;
+
   @IsOptional()
   @IsString()
   brand?: string;
