@@ -267,7 +267,12 @@ test('update(): a user without quotation access (sales.read) cannot edit a draft
 // replace() (PUT, full edit-in-place save) -- same v186 authorization
 // split as update() above, exercised against replace()'s own
 // queryRunner-based transaction shape.
-function makeReplaceService(opts: { currentStatus?: string; throwsFor?: string }) {
+function makeReplaceService(opts: {
+  currentStatus?: string;
+  throwsFor?: string;
+  existingGroups?: { id: string; supplier_id: string | null; source_name: string }[];
+  unknownSupplierIds?: string[];
+}) {
   const queries: QueryLog = [];
   const queryRunner = {
     connect: async () => {},
@@ -282,6 +287,24 @@ function makeReplaceService(opts: { currentStatus?: string; throwsFor?: string }
       }
       if (sql.includes('FROM core.companies')) {
         return [{ id: params[0], is_active: true }];
+      }
+      // claude_prompt.txt ("CHANGE 1"): same two branches makeCreateService()
+      // above needs, for the same reason -- resolveGroupSupplier()'s
+      // existence check, and replace()'s own pre-delete existing-groups
+      // snapshot.
+      if (sql.includes('SELECT name FROM procurement.suppliers WHERE id')) {
+        return opts.unknownSupplierIds?.includes(params[0] as string)
+          ? []
+          : [{ name: `Supplier ${params[0]}` }];
+      }
+      if (sql.includes('SELECT id, supplier_id, source_name FROM sales.quotation_external_groups WHERE quotation_id')) {
+        return opts.existingGroups ?? [];
+      }
+      if (sql.includes('INSERT INTO sales.quotation_external_groups')) {
+        return [{ id: 'new-group-id' }];
+      }
+      if (sql.includes('INSERT INTO sales.quotation_external_parts')) {
+        return [{ id: 'new-part-id' }];
       }
       return [];
     },
@@ -402,6 +425,7 @@ function makeRevisionService(opts: {
   ctlItems?: unknown[];
 }) {
   const inserted: { sql: string; params: unknown[] }[] = [];
+  const groupInserts: { sql: string; params: unknown[] }[] = [];
   const source = opts.sourceStatus === undefined
     ? undefined
     : {
@@ -461,6 +485,7 @@ function makeRevisionService(opts: {
         return opts.parts ?? [];
       }
       if (sql.includes('INSERT INTO sales.quotation_external_groups')) {
+        groupInserts.push({ sql, params });
         return [{ id: `new-group-${inserted.length}` }];
       }
       if (sql.includes('INSERT INTO sales.quotation_external_parts')) {
@@ -479,7 +504,7 @@ function makeRevisionService(opts: {
   const spy = makeAssertPermissionSpy({ throwsFor: opts.throwsFor });
   const permissionsService = { assertPermission: spy.assertPermission } as unknown as ConstructorParameters<typeof QuotationService>[2];
   const service = new QuotationService({} as ConstructorParameters<typeof QuotationService>[0], dataSource, permissionsService);
-  return { service, spy, inserted };
+  return { service, spy, inserted, groupInserts };
 }
 
 test('createRevision(): requires sales.revise -- sales.update alone does not authorize it', async () => {
@@ -624,7 +649,12 @@ test('createRevision(): external groups and parts get fresh ids, re-linked to th
 // `projectVessel` let each test control validateVesselProjectPair()'s two
 // DB lookups independently of everything else these services' existing
 // fakes already route.
-function makeCreateService(opts: { vessels?: Record<string, true>; projectVessel?: Record<string, string | null> }) {
+function makeCreateService(opts: {
+  vessels?: Record<string, true>;
+  projectVessel?: Record<string, string | null>;
+  unknownSupplierIds?: string[];
+  existingGroups?: { id: string; supplier_id: string | null; source_name: string }[];
+}) {
   const queries: QueryLog = [];
   const queryRunner = {
     connect: async () => {},
@@ -655,6 +685,22 @@ function makeCreateService(opts: { vessels?: Record<string, true>; projectVessel
       }
       if (sql.includes('INSERT INTO sales.quotation_external_parts')) {
         return [{ id: 'new-part-id' }];
+      }
+      // claude_prompt.txt ("CHANGE 1: Link the supplier of an external
+      // group to procurement.suppliers by id"): resolveGroupSupplier()'s
+      // existence check. Any id is treated as a real supplier here (this
+      // shared fake backs many unrelated create()/replace() tests that
+      // never touch external groups at all, or that already expect
+      // rejection for an unrelated reason before this lookup would ever
+      // run) -- tests that specifically need an UNKNOWN supplierId
+      // control that themselves via `opts.unknownSupplierIds`.
+      if (sql.includes('SELECT name FROM procurement.suppliers WHERE id')) {
+        return opts.unknownSupplierIds?.includes(params[0] as string)
+          ? []
+          : [{ name: `Supplier ${params[0]}` }];
+      }
+      if (sql.includes('SELECT id, supplier_id, source_name FROM sales.quotation_external_groups WHERE quotation_id')) {
+        return opts.existingGroups ?? [];
       }
       return [];
     },
@@ -712,6 +758,7 @@ test('create(): accepts a Supplier Group Part only', async () => {
     items: [],
     externalGroups: [{
       sourceName: 'Supplier',
+      supplierId: '66666666-6666-6666-6666-666666666666',
       parts: [{ partName: 'Widget', qty: 1, unit: 'ea', unitPrice: 10 }],
     }],
   } as never, 'u1');
@@ -907,4 +954,178 @@ test('createRevision(): the source quotation itself is never written to', async 
   // review: createRevision() contains no UPDATE/DELETE statement
   // targeting sales.quotations), not something this fake can independently
   // enforce. Documented here rather than silently assumed.
+});
+
+// claude_prompt.txt ("CHANGE 1: Link the supplier of an external group to
+// procurement.suppliers by id"), "Verify" items 2 and 3 (the migration's
+// own backfill rule, item 1, has its own dedicated spec file next to the
+// migration: 1796206000000-quotation-external-group-supplier-backfill.spec.ts,
+// since it cannot be exercised through this service's fakes at all).
+
+function findGroupInsertParams(queries: QueryLog): unknown[] {
+  const insert = queries.find((q) => q.sql.includes('INSERT INTO sales.quotation_external_groups'));
+  assert.ok(insert, 'expected an INSERT INTO sales.quotation_external_groups');
+  return insert!.params;
+}
+
+test('create(): saving a group with supplierId sets source_name to that supplier\'s own name (a snapshot), not whatever sourceName text was sent', async () => {
+  const { service, queries } = makeCreateService({});
+  const supplierId = '77777777-7777-7777-7777-777777777777';
+  await service.create({
+    ...MINIMAL_CREATE_DTO,
+    items: [],
+    externalGroups: [{
+      sourceName: 'this text should be overwritten',
+      supplierId,
+      parts: [{ partName: 'Widget', qty: 1, unit: 'ea', unitPrice: 10 }],
+    }],
+  } as never, 'u1');
+
+  const params = findGroupInsertParams(queries);
+  // Column order: quotation_id, source_type, source_name, supplier_id, ...
+  assert.equal(params[2], `Supplier ${supplierId}`); // the fake's own resolved supplier name, not the sent text
+  assert.equal(params[3], supplierId);
+});
+
+test('create(): an unknown supplierId is rejected with a clear error, before the group is ever inserted', async () => {
+  const supplierId = '88888888-8888-8888-8888-888888888888';
+  const { service, queries } = makeCreateService({ unknownSupplierIds: [supplierId] });
+  await assert.rejects(
+    () => service.create({
+      ...MINIMAL_CREATE_DTO,
+      items: [],
+      externalGroups: [{ sourceName: 'x', supplierId, parts: [{ partName: 'Widget', qty: 1, unit: 'ea', unitPrice: 10 }] }],
+    } as never, 'u1'),
+    (err: unknown) => {
+      assert.ok(err instanceof BadRequestException);
+      assert.deepEqual(err.getResponse(), { error: `Supplier ${supplierId} not found` });
+      return true;
+    },
+  );
+  assert.equal(queries.some((q) => q.sql.includes('INSERT INTO sales.quotation_external_groups')), false);
+});
+
+test('create(): a brand-new group with no supplierId at all is rejected -- "creating a new group requires a supplierId"', async () => {
+  const { service } = makeCreateService({});
+  await assert.rejects(
+    () => service.create({
+      ...MINIMAL_CREATE_DTO,
+      items: [],
+      externalGroups: [{ sourceName: 'x', parts: [{ partName: 'Widget', qty: 1, unit: 'ea', unitPrice: 10 }] }],
+    } as never, 'u1'),
+    (err: unknown) => {
+      assert.ok(err instanceof BadRequestException);
+      assert.deepEqual(err.getResponse(), { error: 'supplierId is required when creating a new external group' });
+      return true;
+    },
+  );
+});
+
+test('replace(): updating an existing group whose supplier_id is NULL, with no supplierId in the payload, succeeds and keeps its stored source_name untouched', async () => {
+  const existingGroupId = '99999999-9999-9999-9999-999999999999';
+  const { service, queries } = makeReplaceService({
+    currentStatus: 'draft',
+    existingGroups: [{ id: existingGroupId, supplier_id: null, source_name: 'Legacy Free-Text Supplier' }],
+  });
+
+  const result = await service.replace('q1', {
+    customerName: 'Acme',
+    quotationDate: '2026-11-14',
+    clientId: '11111111-1111-1111-1111-111111111111',
+    companyId: '22222222-2222-2222-2222-222222222222',
+    items: [],
+    externalGroups: [{
+      id: existingGroupId, // matches the existing row -- this is an UPDATE of it, not a new group
+      sourceName: 'ignored text, should not be used since supplierId is absent',
+      parts: [{ partName: 'Widget', qty: 1, unit: 'ea', unitPrice: 10 }],
+    }],
+  } as never, 'u1');
+
+  assert.equal(result.status, 'draft');
+  const params = findGroupInsertParams(queries);
+  assert.equal(params[2], 'Legacy Free-Text Supplier'); // carried forward from the existing row, not the sent text
+  assert.equal(params[3], null); // supplier_id stays NULL
+});
+
+test('replace(): choosing a supplier on a previously-NULL-supplier_id group sets both supplier_id and source_name', async () => {
+  const existingGroupId = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+  const supplierId = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
+  const { service, queries } = makeReplaceService({
+    currentStatus: 'draft',
+    existingGroups: [{ id: existingGroupId, supplier_id: null, source_name: 'Legacy Free-Text Supplier' }],
+  });
+
+  await service.replace('q1', {
+    customerName: 'Acme',
+    quotationDate: '2026-11-14',
+    clientId: '11111111-1111-1111-1111-111111111111',
+    companyId: '22222222-2222-2222-2222-222222222222',
+    items: [],
+    externalGroups: [{
+      id: existingGroupId,
+      sourceName: 'ignored, supplierId wins',
+      supplierId,
+      parts: [{ partName: 'Widget', qty: 1, unit: 'ea', unitPrice: 10 }],
+    }],
+  } as never, 'u1');
+
+  const params = findGroupInsertParams(queries);
+  assert.equal(params[2], `Supplier ${supplierId}`);
+  assert.equal(params[3], supplierId);
+});
+
+test('replace(): a brand-new group added during this edit (no matching existing row) still requires a supplierId, even though OTHER groups in the same save are pre-existing', async () => {
+  const existingGroupId = 'cccccccc-cccc-cccc-cccc-cccccccccccc';
+  const { service } = makeReplaceService({
+    currentStatus: 'draft',
+    existingGroups: [{ id: existingGroupId, supplier_id: 'dddddddd-dddd-dddd-dddd-dddddddddddd', source_name: 'Supplier dddddddd-dddd-dddd-dddd-dddddddddddd' }],
+  });
+
+  await assert.rejects(
+    () => service.replace('q1', {
+      customerName: 'Acme',
+      quotationDate: '2026-11-14',
+      clientId: '11111111-1111-1111-1111-111111111111',
+      companyId: '22222222-2222-2222-2222-222222222222',
+      items: [],
+      externalGroups: [
+        { id: existingGroupId, sourceName: 'kept', parts: [{ partName: 'Widget', qty: 1, unit: 'ea', unitPrice: 10 }] },
+        { sourceName: 'brand new, no id, no supplierId', parts: [{ partName: 'Gadget', qty: 1, unit: 'ea', unitPrice: 5 }] },
+      ],
+    } as never, 'u1'),
+    (err: unknown) => {
+      assert.ok(err instanceof BadRequestException);
+      assert.deepEqual(err.getResponse(), { error: 'supplierId is required when creating a new external group' });
+      return true;
+    },
+  );
+});
+
+test('createRevision(): copies supplier_id straight through, unchanged, with no new validation', async () => {
+  const supplierId = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee';
+  const { service, groupInserts } = makeRevisionService({
+    sourceStatus: 'sent',
+    groups: [{ id: 'old-group-1', source_type: 'import', source_name: 'Acme Co', supplier_id: supplierId, sort_order: 0 }],
+    parts: [],
+    lines: [],
+  });
+  await service.createRevision('src-1', 'u1');
+
+  assert.equal(groupInserts.length, 1);
+  // Column order: quotation_id, source_type, source_name, supplier_id, ...
+  assert.equal(groupInserts[0].params[3], supplierId);
+});
+
+test('createRevision(): a source group with a NULL supplier_id copies through as NULL, not rejected or defaulted', async () => {
+  const { service, groupInserts } = makeRevisionService({
+    sourceStatus: 'sent',
+    groups: [{ id: 'old-group-1', source_type: 'import', source_name: "P'Pia", supplier_id: null, sort_order: 0 }],
+    parts: [],
+    lines: [],
+  });
+  await service.createRevision('src-1', 'u1');
+
+  assert.equal(groupInserts.length, 1);
+  assert.equal(groupInserts[0].params[2], "P'Pia");
+  assert.equal(groupInserts[0].params[3], null);
 });

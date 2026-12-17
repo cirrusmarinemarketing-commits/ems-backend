@@ -100,6 +100,7 @@ export type BuiltGroup = {
   clientId: string;
   sourceType: string;
   sourceName: string;
+  supplierId: string | null;
   brand: string;
   country: string;
   currency: string;
@@ -247,6 +248,12 @@ export function buildGroupsAndLines(dto: CreateQuotationDto): { groups: BuiltGro
       clientId: groupClientId,
       sourceType: group.sourceType || 'import',
       sourceName: String(group.sourceName || '').trim(),
+      // claude_prompt.txt ("CHANGE 1"): plain passthrough -- whether it's
+      // required, and what source_name ends up as, is resolved later in
+      // the service (QuotationService.resolveGroupSupplier()), which
+      // needs an async database lookup this pure/synchronous build step
+      // cannot do.
+      supplierId: isUuidLike(group.supplierId) ? group.supplierId : null,
       brand: String(group.brand || '').trim(),
       country: String(group.country || '').trim(),
       currency: group.currency || 'THB',
