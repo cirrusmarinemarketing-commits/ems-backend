@@ -11,6 +11,7 @@ import { ScheduledJobModule } from './modules/work-orders/scheduling/scheduling.
 import { WorkOrderModule } from './modules/work-orders/work-orders.module';
 import { ProjectWorkOrdersModule } from './modules/project-work-orders/project-work-orders.module';
 import { WorkTypesModule } from './modules/work-types/work-types.module';
+import { JobClassificationsModule } from './modules/job-classifications/job-classifications.module';
 import { TechnicianReportModule } from './modules/technician-reports/technician-reports.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
 import { TimeEntryModule } from './modules/time-tracking/time-tracking.module';
@@ -118,6 +119,7 @@ function requireDbConfig(config: ConfigService, key: string): string {
     WorkOrderModule,
     ProjectWorkOrdersModule,
     WorkTypesModule,
+    JobClassificationsModule,
     TechnicianReportModule,
     InventoryModule,
     TimeEntryModule,

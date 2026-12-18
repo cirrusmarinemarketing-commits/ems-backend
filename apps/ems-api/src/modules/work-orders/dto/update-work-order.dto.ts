@@ -24,10 +24,26 @@ export class UpdateWorkOrderDto {
   @IsEnum(WorkOrderType)
   type?: WorkOrderType;
 
+  // DEPRECATED -- see create-work-order.dto.ts's own comment on this
+  // field (same reasoning, same translate-to-jobSystemId behavior).
   @IsOptional()
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsEnum(JobSystem)
   jobSystem?: JobSystem | null;
+
+  // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
+  // Order Integration"), Section 4: see create-work-order.dto.ts's own
+  // comment -- same fields, same validation, same precedence over
+  // `jobSystem`.
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsUuidLike()
+  jobSystemId?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsUuidLike()
+  jobActionId?: string | null;
 
   @IsOptional()
   @IsEnum(WorkOrderPriority)

@@ -15,6 +15,13 @@ export class Vessel {
   @Column({ type: 'text' })
   name: string;
 
+  // claude_prompt.txt ("Phase 1 — Work Order Job Classification Database
+  // Schema & Migration"), Section 4: nullable so existing Vessel records
+  // remain valid until an abbreviation is assigned -- schema only this
+  // phase, no API/DTO change (nothing writes this column yet).
+  @Column({ name: 'vessel_abbreviation', type: 'text', nullable: true })
+  vesselAbbreviation: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
 

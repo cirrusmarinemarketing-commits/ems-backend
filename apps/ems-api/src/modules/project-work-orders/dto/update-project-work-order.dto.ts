@@ -13,9 +13,18 @@ export class UpdateProjectWorkOrderDto {
   @IsString()
   description?: string;
 
+  // DEPRECATED -- see create-project-work-order.dto.ts's own comment.
   @IsOptional()
   @IsUuidLike()
   workTypeId?: string;
+
+  @IsOptional()
+  @IsUuidLike()
+  jobSystemId?: string;
+
+  @IsOptional()
+  @IsUuidLike()
+  jobActionId?: string;
 
   @IsOptional()
   @IsEnum(WorkOrderPriority)
