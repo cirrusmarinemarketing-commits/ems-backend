@@ -29,6 +29,31 @@ export class WorkOrder {
   @Column({ name: 'work_type_id', type: 'uuid', nullable: true })
   workTypeId: string | null;
 
+  // claude_prompt.txt ("Phase 1 — Work Order Job Classification Database
+  // Schema & Migration"), Section 3: new nullable FK columns -- schema
+  // only this phase, per the task's own scope (no Master CRUD API, no
+  // Work Order API change yet). CreateWorkOrderDto/UpdateWorkOrderDto
+  // are deliberately NOT touched this round, so these three columns stay
+  // unset for every work order created/updated through the existing,
+  // unchanged routes -- exactly how `workTypeId` above already behaves.
+  // Plain uuid columns, not `@ManyToOne` relations, matching every other
+  // foreign key in this entity (and the rest of this codebase's 112
+  // entity files, only 1 of which uses TypeORM relation decorators at
+  // all).
+  @Column({ name: 'job_system_id', type: 'uuid', nullable: true })
+  jobSystemId: string | null;
+
+  @Column({ name: 'job_action_id', type: 'uuid', nullable: true })
+  jobActionId: string | null;
+
+  // Section 8: "Do not implement ... Job Code generation ... in this
+  // phase" -- the column exists (so the Backend implementation phase
+  // can populate it without a further migration) but nothing in this
+  // round ever writes to it; every row's value is NULL after this
+  // migration's up(), new or backfilled.
+  @Column({ name: 'job_code', type: 'text', nullable: true })
+  jobCode: string | null;
+
   @Column({ name: 'priority', type: 'varchar' })
   priority: string;
 

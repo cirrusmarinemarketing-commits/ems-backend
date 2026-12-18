@@ -52,10 +52,40 @@ export class CreateWorkOrderDto {
   @IsEnum(WorkOrderType)
   type: WorkOrderType;
 
+  // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
+  // Order Integration"), Section 5: DEPRECATED -- kept, accepted, and
+  // still honored (translated to jobSystemId when jobSystemId itself
+  // isn't sent) ONLY because the live, deployed ems-frontend Work Order
+  // form (ems-frontend/src/api/work-orders.ts,
+  // .../WorkOrderFormDialog.tsx, confirmed by inspection) still sends
+  // this field on every create/update today. This app's global
+  // ValidationPipe has `forbidNonWhitelisted: true` (main.ts), so removing
+  // this field outright would make that frontend's existing requests fail
+  // with a 400 the moment this backend deploys -- Section 4's own
+  // "preserve existing Work Order functionality" and Section 8's "frontend
+  // changes remain a separate task" together rule that out. New clients
+  // should send `jobSystemId` instead; see WorkOrderService.
+  // resolveClassificationPatch() for the exact precedence (`jobSystemId`
+  // always wins when both are sent).
   @IsOptional()
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsEnum(JobSystem)
   jobSystem?: JobSystem | null;
+
+  // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
+  // Order Integration"), Section 4: the new, authoritative classification
+  // inputs -- operations.job_systems.id / operations.job_actions.id.
+  // Validated (exists + isActive) by WorkOrderService before being
+  // written; see resolveClassificationPatch()/assertActiveForWorkOrder().
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsUuidLike()
+  jobSystemId?: string | null;
+
+  @IsOptional()
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsUuidLike()
+  jobActionId?: string | null;
 
   @IsOptional()
   @IsEnum(WorkOrderPriority)

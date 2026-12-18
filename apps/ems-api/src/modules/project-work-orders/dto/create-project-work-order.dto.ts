@@ -17,9 +17,26 @@ export class CreateProjectWorkOrderDto {
   @IsString()
   description?: string;
 
+  // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
+  // Order Integration"), Section 5: DEPRECATED -- kept accepted for
+  // backward compatibility (see WorkOrderService.
+  // resolveJobSystemIdFromWorkTypeId()'s own comment); translated to
+  // jobSystemId when jobSystemId itself isn't sent.
   @IsOptional()
   @IsUuidLike()
   workTypeId?: string;
+
+  // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
+  // Order Integration"), Section 4: the new, authoritative classification
+  // inputs for this route too -- same fields/validation as
+  // CreateWorkOrderDto's own.
+  @IsOptional()
+  @IsUuidLike()
+  jobSystemId?: string;
+
+  @IsOptional()
+  @IsUuidLike()
+  jobActionId?: string;
 
   @IsOptional()
   @IsEnum(WorkOrderPriority)
