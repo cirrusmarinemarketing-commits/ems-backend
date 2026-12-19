@@ -53,20 +53,24 @@ let scheduledJobRepo: Repository<ScheduledJob>;
 
 // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
 // Order Integration"), Section 7: this spec's own reduced schema (see the
-// top-of-file comment) never created operations.job_systems/job_actions/
-// work_types, and none of this file's own tests set jobSystemId/
-// jobSystem/workTypeId on a create()/update() call (confirmed by
-// grepping this file) -- resolveClassificationPatch() short-circuits to
-// `{}` without touching jobSystemsService/jobActionsService/
-// workTypeRepository whenever all three inputs are undefined, so these
-// three new constructor args are never actually exercised here. Passed as
-// typed stubs (not real services/repositories against this scratch DB,
-// which has no matching tables) purely to satisfy the constructor's
-// updated signature.
+// top-of-file comment) never created operations.job_systems/job_actions,
+// and none of this file's own tests set jobSystemId/jobSystem on a
+// create()/update() call (confirmed by grepping this file) --
+// resolveClassificationPatch() short-circuits to `{}` without touching
+// jobSystemsService/jobActionsService whenever both inputs are undefined,
+// so these constructor args are never actually exercised here. Passed as
+// typed stubs (not real services against this scratch DB, which has no
+// matching tables) purely to satisfy the constructor's signature.
+//
+// claude_prompt.txt ("Backend Fix -- Work Order Legacy Column Mapping &
+// Vessel Abbreviation DTO"), Issue 1: WorkOrderService's constructor no
+// longer takes a WorkType repository (operations.work_types, which that
+// legacy bridge read, is dropped by the already-executed
+// 1796208000000-RetireLegacyWorkOrderClassification) -- the stub for it
+// is removed, not merely left unused.
 function makeService(): WorkOrderService {
   const unusedJobSystemsService = {} as unknown as import('../job-classifications/job-systems.service').JobSystemsService;
   const unusedJobActionsService = {} as unknown as import('../job-classifications/job-actions.service').JobActionsService;
-  const unusedWorkTypeRepository = {} as unknown as Repository<import('../work-types/entities/work-type.entity').WorkType>;
   return new WorkOrderService(
     dataSource.getRepository(WorkOrder),
     dataSource.getRepository(WorkSession),
@@ -76,7 +80,6 @@ function makeService(): WorkOrderService {
     dataSource,
     unusedJobSystemsService,
     unusedJobActionsService,
-    unusedWorkTypeRepository,
   );
 }
 
@@ -184,17 +187,23 @@ before(async () => {
         title text NOT NULL,
         description text,
         type varchar NOT NULL,
-        job_system varchar,
-        work_type_id uuid,
         -- claude_prompt.txt ("Phase 1 — Work Order Job Classification
-        -- Database Schema & Migration"): WorkOrder's entity now declares
-        -- these three (job-systems.entity.ts, not used by any code path
+        -- Database Schema & Migration"): WorkOrder's entity declares
+        -- these two (job-systems.entity.ts, not used by any code path
         -- this test exercises) -- TypeORM's INSERT includes every mapped
         -- column regardless, so this hand-built scratch schema needs them
         -- too, or every save() in this file errors with "column ...
         -- does not exist". Nullable, matching the real migration
         -- (1796207000000-WorkOrderJobClassification) exactly; unrelated
         -- to what this file actually tests (Requirements 1 and 3.2).
+        -- claude_prompt.txt ("Backend Fix -- Work Order Legacy Column
+        -- Mapping & Vessel Abbreviation DTO"), Issue 1: job_system and
+        -- work_type_id columns removed from this scratch schema too --
+        -- the entity no longer maps either, and the real
+        -- operations.work_orders table no longer has them either (dropped
+        -- by the already-executed 1796208000000-
+        -- RetireLegacyWorkOrderClassification), so this scratch schema
+        -- now matches the real, current table shape.
         job_system_id uuid,
         job_action_id uuid,
         job_code text,

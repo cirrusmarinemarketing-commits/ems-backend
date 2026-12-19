@@ -10,7 +10,6 @@ import { VesselsModule } from './modules/vessels/vessels.module';
 import { ScheduledJobModule } from './modules/work-orders/scheduling/scheduling.module';
 import { WorkOrderModule } from './modules/work-orders/work-orders.module';
 import { ProjectWorkOrdersModule } from './modules/project-work-orders/project-work-orders.module';
-import { WorkTypesModule } from './modules/work-types/work-types.module';
 import { JobClassificationsModule } from './modules/job-classifications/job-classifications.module';
 import { TechnicianReportModule } from './modules/technician-reports/technician-reports.module';
 import { InventoryModule } from './modules/inventory/inventory.module';
@@ -118,7 +117,13 @@ function requireDbConfig(config: ConfigService, key: string): string {
     ScheduledJobModule,
     WorkOrderModule,
     ProjectWorkOrdersModule,
-    WorkTypesModule,
+    // claude_prompt.txt ("Complete Work Order Job Classification Migration
+    // -- Backend & Frontend"), section 2.1: WorkTypesModule removed
+    // entirely -- the obsolete /work-types routes it served operated on
+    // operations.work_types, which the already-executed migration
+    // 1796208000000-RetireLegacyWorkOrderClassification drops as a whole
+    // table. JobClassificationsModule (job-systems/job-actions) is the
+    // current, supported classification model.
     JobClassificationsModule,
     TechnicianReportModule,
     InventoryModule,

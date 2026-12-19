@@ -83,4 +83,15 @@ export class Sale {
 
   @Column({ name: 'note', type: 'text', nullable: true })
   note: string | null;
+
+  // claude_prompt.txt ("Align stock_invoices with the stock-system form,
+  // add invoice routes and permissions in ems-backend, hide invoice sales
+  // from the Approval Center"), section 4: "add the minimum to the
+  // GET /inventory/sales response so the frontend can tell which sales
+  // belong to an invoice ... a nullable invoice reference derived from
+  // stock_invoices.invoices.sale_id." Not a @Column -- stock_invoices is a
+  // different schema with no FK pointing back at inventory.sales; filled
+  // in read-only by SalesService from a separate query, same pattern as
+  // createdByName/reviewedByName above.
+  invoiceId: string | null;
 }

@@ -17,18 +17,16 @@ export class WorkOrder {
   @Column({ name: 'type', type: 'varchar' })
   type: string;
 
-  // operations.job_system (nullable)
-  @Column({ name: 'job_system', type: 'varchar', nullable: true })
-  jobSystem: string | null;
-
-  // claude_prompt.txt ("Backend phase 2 of the ship-repair project
-  // system"), Part 1 File A(e): new nullable column -- the existing
-  // /work-orders route never sets this (CreateWorkOrderDto/
-  // UpdateWorkOrderDto don't have it), so it stays null for every work
-  // order created through that unchanged path.
-  @Column({ name: 'work_type_id', type: 'uuid', nullable: true })
-  workTypeId: string | null;
-
+  // claude_prompt.txt ("Backend Fix -- Work Order Legacy Column Mapping &
+  // Vessel Abbreviation DTO"), Issue 1: operations.work_orders.job_system
+  // and .work_type_id were dropped by the already-executed migration
+  // 1796208000000-RetireLegacyWorkOrderClassification. Their @Column
+  // mappings (jobSystem / workTypeId) are removed here -- any INSERT/
+  // UPDATE that still named them was failing live with QueryFailedError
+  // 42703 ("column ... does not exist"). jobSystemId/jobActionId below
+  // remain the authoritative classification columns, unaffected by that
+  // migration.
+  //
   // claude_prompt.txt ("Phase 1 — Work Order Job Classification Database
   // Schema & Migration"), Section 3: new nullable FK columns -- schema
   // only this phase, per the task's own scope (no Master CRUD API, no
