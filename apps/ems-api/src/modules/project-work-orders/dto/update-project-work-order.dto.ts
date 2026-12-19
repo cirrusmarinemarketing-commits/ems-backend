@@ -13,11 +13,9 @@ export class UpdateProjectWorkOrderDto {
   @IsString()
   description?: string;
 
-  // DEPRECATED -- see create-project-work-order.dto.ts's own comment.
-  @IsOptional()
-  @IsUuidLike()
-  workTypeId?: string;
-
+  // claude_prompt.txt ("Backend Fix -- Work Order Legacy Column Mapping &
+  // Vessel Abbreviation DTO"), Issue 1 item 4: `workTypeId` removed -- see
+  // create-project-work-order.dto.ts's own updated comment for why.
   @IsOptional()
   @IsUuidLike()
   jobSystemId?: string;

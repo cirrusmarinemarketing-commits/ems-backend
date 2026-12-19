@@ -17,15 +17,16 @@ export class CreateProjectWorkOrderDto {
   @IsString()
   description?: string;
 
-  // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
-  // Order Integration"), Section 5: DEPRECATED -- kept accepted for
-  // backward compatibility (see WorkOrderService.
-  // resolveJobSystemIdFromWorkTypeId()'s own comment); translated to
-  // jobSystemId when jobSystemId itself isn't sent.
-  @IsOptional()
-  @IsUuidLike()
-  workTypeId?: string;
-
+  // claude_prompt.txt ("Backend Fix -- Work Order Legacy Column Mapping &
+  // Vessel Abbreviation DTO"), Issue 1 item 4: `workTypeId` removed -- it
+  // translated through operations.work_types, which the already-executed
+  // migration 1796208000000-RetireLegacyWorkOrderClassification drops
+  // entirely, so this legacy input can no longer be "translated into the
+  // new classification model without accessing removed database columns"
+  // (the task's own condition for keeping a legacy field). A request that
+  // still sends `workTypeId` is rejected by the global ValidationPipe's
+  // `forbidNonWhitelisted: true`, the same as any other unrecognized field.
+  //
   // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
   // Order Integration"), Section 4: the new, authoritative classification
   // inputs for this route too -- same fields/validation as

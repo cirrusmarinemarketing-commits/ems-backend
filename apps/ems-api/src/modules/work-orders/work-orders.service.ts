@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
 import { WorkOrder } from './entities/work-order.entity';
-import { CreateWorkOrderDto, JobSystem, WorkOrderPriority, WorkOrderStatus, WorkOrderType } from './dto/create-work-order.dto';
+import { CreateWorkOrderDto, WorkOrderPriority, WorkOrderStatus, WorkOrderType } from './dto/create-work-order.dto';
 import { UpdateWorkOrderDto } from './dto/update-work-order.dto';
 import { rethrowDbError } from '../../common/db-error.util';
 import { WorkSession } from '../work-sessions/entities/work-session.entity';
@@ -13,30 +13,18 @@ import { WorkOrderQuotation } from './entities/work-order-quotation.entity';
 import { Quotation } from '../sales/quotations/entities/quotation.entity';
 import { ScheduledJob } from './scheduling/entities/scheduled-job.entity';
 import { ScheduledJobStatus } from './scheduling/dto/create-scheduled-job.dto';
-import { WorkType } from '../work-types/entities/work-type.entity';
 import { JobSystemsService } from '../job-classifications/job-systems.service';
 import { JobActionsService } from '../job-classifications/job-actions.service';
 import { JobSystemMaster } from '../job-classifications/entities/job-system.entity';
 import { JobActionMaster } from '../job-classifications/entities/job-action.entity';
 
-// claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
-// Order Integration"), Section 5: the exact same enum-value -> Master
-// Table `code` mapping Phase 1's own migration backfill used
-// (1796207000000-WorkOrderJobClassification's up(), re-verified here
-// against that file rather than re-derived) -- kept as its own named
-// constant so a caller-supplied legacy `jobSystem` enum value resolves to
-// the identical Master Table row the historical backfill already pointed
-// existing Work Orders at, not a second, drifting mapping.
-const JOB_SYSTEM_ENUM_TO_CODE: Record<JobSystem, number> = {
-  [JobSystem.OTHERS]: 0,
-  [JobSystem.ELECTRICAL_ELECTRONIC]: 1,
-  [JobSystem.GENERATOR_POWER]: 2,
-  [JobSystem.WATER_MAKER]: 3,
-  [JobSystem.PLUMBING]: 4,
-  [JobSystem.COOLING]: 5,
-  [JobSystem.CLEANING]: 6,
-  [JobSystem.ENGINE_ROOM_PUMPS_AUXILIARY]: 7,
-};
+// claude_prompt.txt ("Complete Work Order Job Classification Migration --
+// Backend & Frontend"), section 2.2: JOB_SYSTEM_ENUM_TO_CODE and the
+// legacy-`jobSystem`-enum-to-Master-Table translation it backed
+// (resolveJobSystemIdFromLegacyJobSystem(), formerly here) are removed
+// entirely -- "Remove the remaining legacy jobSystem compatibility
+// bridge from application code and DTOs." jobSystemId/jobActionId are
+// now the only classification inputs anywhere on this service.
 
 // claude_prompt.txt ("Backend phase 2 of the ship-repair project system"),
 // Part 2, item 2: the shape of a project-scoped work-order create/update --
@@ -50,18 +38,16 @@ export interface CreateWorkOrderForProjectInput {
   createdBy: string;
   title: string;
   description?: string;
-  // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
-  // Order Integration"), Section 5: workTypeId is kept, deprecated, for
-  // the same reason create-work-order.dto.ts keeps `jobSystem` (see that
-  // file's own comment) -- no caller of this path is confirmed to send it
-  // today, but it's a live DTO field on CreateProjectWorkOrderDto/
-  // UpdateProjectWorkOrderDto and removing it outright would be a silent
-  // breaking change to anyone who does. When jobSystemId isn't given
-  // directly, this is translated to the equivalent job_systems row via
-  // the shared operations.work_types <-> operations.job_systems `code`
-  // (both tables share the exact same 8 seeded code/name pairs -- see
-  // the Phase 1 report's own "work_types/job_systems redundancy" note).
-  workTypeId?: string;
+  // claude_prompt.txt ("Backend Fix -- Work Order Legacy Column Mapping &
+  // Vessel Abbreviation DTO"), Issue 1: workTypeId (and the whole
+  // workTypeId -> operations.work_types -> job_systems translation bridge
+  // it fed) is removed, not merely deprecated -- 1796208000000-
+  // RetireLegacyWorkOrderClassification drops operations.work_types
+  // entirely, not just operations.work_orders.work_type_id, so this
+  // bridge can no longer be "translated into the new classification model
+  // without accessing removed database columns" (the task's own
+  // condition for keeping a legacy field) -- its lookup table is gone.
+  // jobSystemId/jobActionId remain the only classification inputs here.
   jobSystemId?: string | null;
   jobActionId?: string | null;
   priority?: WorkOrderPriority;
@@ -75,7 +61,6 @@ export interface CreateWorkOrderForProjectInput {
 export interface UpdateWorkOrderForProjectInput {
   title?: string;
   description?: string;
-  workTypeId?: string;
   jobSystemId?: string | null;
   jobActionId?: string | null;
   priority?: WorkOrderPriority;
@@ -119,18 +104,18 @@ type WorkOrderWithProgressTechniciansAndQuotations = WorkOrderWithProgressAndTec
 // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
 // Order Integration"), Section 4: "Return the associated Job System and
 // Job Action information in Work Order responses." Named `jobSystemInfo`/
-// `jobActionInfo` (not `jobSystem`/`jobAction`) deliberately -- the raw
-// `jobSystem` column (legacy enum string) is already a real field on
-// `WorkOrder` itself and is still read by the live, deployed ems-frontend
-// Work Order form (confirmed by inspection: ems-frontend/src/api/
-// work-orders.ts and .../WorkOrderFormDialog.tsx read `workOrder.jobSystem`
-// directly) -- reusing that key for this new, differently-shaped object
-// would silently break that existing read path. Like `progress`/
-// `technicians`/`quotationIds` above, these are computed fresh on every
-// read (via attachJobClassification()/attachJobClassificationToAll()
-// below), never stored columns -- null when the Work Order has no
-// jobSystemId/jobActionId set (e.g. never classified, or created before
-// Phase 1's migration).
+// `jobActionInfo` (not `jobSystem`/`jobAction`) -- originally to avoid
+// colliding with the raw legacy `jobSystem` column/DTO field the live
+// ems-frontend form still read at the time; that column and field are
+// both gone now (claude_prompt.txt, "Complete Work Order Job
+// Classification Migration -- Backend & Frontend", sections 1/2.2), and
+// ems-frontend now reads `jobSystemInfo`/`jobActionInfo` directly (same
+// round, section 3.1) -- the names are kept as-is rather than renamed,
+// since renaming them now would be an unrelated, purely cosmetic change.
+// Like `progress`/`technicians`/`quotationIds` above, these are computed
+// fresh on every read (via attachJobClassification()/
+// attachJobClassificationToAll() below), never stored columns -- null
+// when the Work Order has no jobSystemId/jobActionId set.
 export type WorkOrderWithProgress = WorkOrderWithProgressTechniciansAndQuotations & {
   jobSystemInfo: Pick<JobSystemMaster, 'id' | 'code' | 'name' | 'isActive'> | null;
   jobActionInfo: Pick<JobActionMaster, 'id' | 'code' | 'name' | 'isActive'> | null;
@@ -168,12 +153,6 @@ export class WorkOrderService {
     // "validate exists and is active" lives in exactly one place.
     private readonly jobSystemsService: JobSystemsService,
     private readonly jobActionsService: JobActionsService,
-    // Section 5: read-only access to the legacy operations.work_types
-    // table, needed only by the workTypeId -> job_systems translation
-    // bridge (resolveJobSystemIdFromWorkTypeId() below) -- bare-entity
-    // registration, see work-orders.module.ts for why.
-    @InjectRepository(WorkType)
-    private readonly workTypeRepository: Repository<WorkType>,
   ) {}
 
   // [Work Order lifecycle] A completed Work Order's progress is always
@@ -363,31 +342,24 @@ export class WorkOrderService {
   }
 
   // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
-  // Order Integration"), Section 4/5: resolves the final jobSystemId/
-  // jobActionId to write for a create/update, from whichever of the
-  // (new, direct) `jobSystemId`/`jobActionId` or (legacy, deprecated but
-  // still accepted) `jobSystem`/`workTypeId` inputs the caller actually
-  // sent. Only includes a key in the returned patch when the corresponding
-  // input was present at all (`!== undefined`) -- an omitted field must
-  // leave the existing column untouched on a PATCH, exactly like every
-  // other optional field on UpdateWorkOrderDto. A direct `jobSystemId`/
-  // `jobActionId` always wins over the legacy fields when both are sent
-  // (the new field is the authoritative one, per Section 4).
+  // Order Integration"), Section 4/5, updated by claude_prompt.txt
+  // ("Complete Work Order Job Classification Migration -- Backend &
+  // Frontend"), section 2.2: jobSystemId/jobActionId are now the ONLY
+  // classification inputs -- both the legacy `jobSystem` enum bridge and
+  // the legacy `workTypeId` bridge are removed entirely. Only includes a
+  // key in the returned patch when the corresponding input was present at
+  // all (`!== undefined`) -- an omitted field must leave the existing
+  // column untouched on a PATCH, exactly like every other optional field
+  // on UpdateWorkOrderDto.
   private async resolveClassificationPatch(input: {
     jobSystemId?: string | null;
-    jobSystem?: JobSystem | null;
     jobActionId?: string | null;
-    workTypeId?: string | null;
   }): Promise<{ jobSystemId?: string | null; jobActionId?: string | null }> {
     const patch: { jobSystemId?: string | null; jobActionId?: string | null } = {};
 
     if (input.jobSystemId !== undefined) {
       patch.jobSystemId =
         input.jobSystemId === null ? null : (await this.jobSystemsService.assertActiveForWorkOrder(input.jobSystemId)).id;
-    } else if (input.jobSystem !== undefined) {
-      patch.jobSystemId = await this.resolveJobSystemIdFromLegacyJobSystem(input.jobSystem);
-    } else if (input.workTypeId !== undefined) {
-      patch.jobSystemId = await this.resolveJobSystemIdFromWorkTypeId(input.workTypeId);
     }
 
     if (input.jobActionId !== undefined) {
@@ -396,44 +368,6 @@ export class WorkOrderService {
     }
 
     return patch;
-  }
-
-  // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
-  // Order Integration"), Section 5: translates a caller-supplied legacy
-  // `jobSystem` enum value to the equivalent operations.job_systems row,
-  // via the exact same code mapping Phase 1's own migration backfill
-  // used (JOB_SYSTEM_ENUM_TO_CODE above). Deliberately does NOT call
-  // assertActiveForWorkOrder() -- this is a compatibility translation of
-  // an existing classification choice the caller already made in its own
-  // terms (the live ems-frontend form), not a fresh Master record pick,
-  // so it resolves to whatever row has that code regardless of isActive
-  // (all 8 seeded rows are active today; documented here in case one is
-  // ever deactivated). Returns null (never throws) if the value doesn't
-  // map or no such Master row exists yet, so a legacy value can never
-  // fail an otherwise-valid create/update.
-  private async resolveJobSystemIdFromLegacyJobSystem(jobSystem: JobSystem | null): Promise<string | null> {
-    if (jobSystem === null) return null;
-    const code = JOB_SYSTEM_ENUM_TO_CODE[jobSystem];
-    if (code === undefined) return null;
-    const master = await this.jobSystemsService.findByCode(code);
-    return master?.id ?? null;
-  }
-
-  // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
-  // Order Integration"), Section 5: translates a caller-supplied legacy
-  // `workTypeId` (operations.work_types.id) to the equivalent
-  // operations.job_systems row, via the `code` the two tables happen to
-  // share (both seeded with the identical 8 code/name pairs -- see the
-  // Phase 1 report's own redundancy note). Same "never throws, null on no
-  // match" contract as resolveJobSystemIdFromLegacyJobSystem() above, for
-  // the same reason -- an unrecognized legacy workTypeId shouldn't fail
-  // an otherwise-valid request.
-  private async resolveJobSystemIdFromWorkTypeId(workTypeId: string | null): Promise<string | null> {
-    if (workTypeId === null) return null;
-    const workType = await this.workTypeRepository.findOne({ where: { id: workTypeId } });
-    if (!workType) return null;
-    const master = await this.jobSystemsService.findByCode(workType.code);
-    return master?.id ?? null;
   }
 
   // [Complete Supplier Create and Update APIs, reused idiom] "Validate all
@@ -633,7 +567,6 @@ export class WorkOrderService {
     // wrapped by rethrowDbError, which only translates real DB errors).
     const classificationPatch = await this.resolveClassificationPatch({
       jobSystemId: dto.jobSystemId,
-      jobSystem: dto.jobSystem,
       jobActionId: dto.jobActionId,
     });
     try {
@@ -700,7 +633,6 @@ export class WorkOrderService {
     // omitted field must leave the existing column untouched.
     const classificationPatch = await this.resolveClassificationPatch({
       jobSystemId: dto.jobSystemId,
-      jobSystem: dto.jobSystem,
       jobActionId: dto.jobActionId,
     });
     try {
@@ -777,14 +709,16 @@ export class WorkOrderService {
     actingUserId: string,
   ): Promise<WorkOrderWithProgress> {
     // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD &
-    // Work Order Integration"), Section 4/5: same resolution as create()
-    // above, applied to this second DTO entry point into the same
-    // operations.work_orders row (see CreateWorkOrderForProjectInput's own
-    // comment on why workTypeId is kept as a deprecated bridge input).
+    // Work Order Integration"), Section 4/5, updated by claude_prompt.txt
+    // ("Backend Fix -- Work Order Legacy Column Mapping & Vessel
+    // Abbreviation DTO"), Issue 1: same resolution as create() above,
+    // applied to this second DTO entry point into the same
+    // operations.work_orders row -- workTypeId is no longer accepted or
+    // resolved here (see CreateWorkOrderForProjectInput's own updated
+    // comment on why that bridge can no longer be preserved).
     const classificationPatch = await this.resolveClassificationPatch({
       jobSystemId: input.jobSystemId,
       jobActionId: input.jobActionId,
-      workTypeId: input.workTypeId,
     });
     let savedId: string;
     try {
@@ -794,7 +728,6 @@ export class WorkOrderService {
           title: input.title,
           description: input.description ?? null,
           type: WorkOrderType.OTHER,
-          workTypeId: input.workTypeId ?? null,
           jobSystemId: classificationPatch.jobSystemId ?? null,
           jobActionId: classificationPatch.jobActionId ?? null,
           priority: input.priority,
@@ -852,16 +785,17 @@ export class WorkOrderService {
     // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD &
     // Work Order Integration"), Section 4/5: same resolution as
     // createForProject() above -- resolved before the transaction.
-    // `workTypeId` is deliberately LEFT IN `rest` below (still written
-    // directly to the legacy work_type_id column, unchanged from before
-    // this round) -- only jobSystemId/jobActionId are excluded from the
-    // raw spread, since those are the new, validated fields that must
-    // never reach the UPDATE unvalidated.
+    // jobSystemId/jobActionId are excluded from the raw spread, since
+    // those are the new, validated fields that must never reach the
+    // UPDATE unvalidated. claude_prompt.txt ("Backend Fix -- Work Order
+    // Legacy Column Mapping & Vessel Abbreviation DTO"), Issue 1:
+    // `workTypeId` no longer exists on UpdateWorkOrderForProjectInput at
+    // all (see that interface's own comment), so there is nothing left to
+    // strip out of `rest` or resolve here any more.
     const { jobSystemId: _jobSystemId, jobActionId: _jobActionId, ...rest } = dto;
     const classificationPatch = await this.resolveClassificationPatch({
       jobSystemId: dto.jobSystemId,
       jobActionId: dto.jobActionId,
-      workTypeId: dto.workTypeId,
     });
     try {
       await this.dataSource.transaction(async (manager) => {

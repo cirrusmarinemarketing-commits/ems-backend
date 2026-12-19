@@ -15,7 +15,6 @@ import { WorkOrderQuotation } from './entities/work-order-quotation.entity';
 import { Quotation } from '../sales/quotations/entities/quotation.entity';
 import { ScheduledJob } from './scheduling/entities/scheduled-job.entity';
 import { JobClassificationsModule } from '../job-classifications/job-classifications.module';
-import { WorkType } from '../work-types/entities/work-type.entity';
 
 // [Inventory addendum] work-orders/parts (work_order_parts) removed --
 // superseded by the top-level JobPartModule (operations.job_parts), wired
@@ -75,16 +74,6 @@ import { WorkType } from '../work-types/entities/work-type.entity';
       WorkOrderQuotation,
       Quotation,
       ScheduledJob,
-      // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD &
-      // Work Order Integration"), Section 5: bare-entity registrations
-      // (same pattern/reasoning as WorkSession/WorkProgressUpdate above)
-      // so WorkOrderService's legacy-enum-to-Master-Table translation
-      // bridge (resolveJobSystemIdFromLegacyJobSystem() /
-      // resolveJobSystemIdFromWorkTypeId()) can read operations.work_types
-      // directly without importing WorkTypesModule (which would be a new,
-      // unnecessary coupling for a bridge that only reads, never writes,
-      // that table).
-      WorkType,
     ]),
     ScheduledJobModule,
     WorkAssignmentModule,

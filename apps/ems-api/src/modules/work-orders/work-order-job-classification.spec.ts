@@ -4,12 +4,11 @@ import { randomUUID } from 'crypto';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { WorkOrderService } from './work-orders.service';
 import { WorkOrder } from './entities/work-order.entity';
-import { JobSystem, WorkOrderPriority, WorkOrderStatus, WorkOrderType } from './dto/create-work-order.dto';
+import { WorkOrderPriority, WorkOrderStatus, WorkOrderType } from './dto/create-work-order.dto';
 import type { CreateWorkOrderDto } from './dto/create-work-order.dto';
 import type { UpdateWorkOrderDto } from './dto/update-work-order.dto';
 import type { JobSystemMaster } from '../job-classifications/entities/job-system.entity';
 import type { JobActionMaster } from '../job-classifications/entities/job-action.entity';
-import type { WorkType } from '../work-types/entities/work-type.entity';
 
 // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
 // Order Integration"), Section 7: "Work Order creation with both
@@ -18,11 +17,32 @@ import type { WorkType } from '../work-types/entities/work-type.entity';
 // Order classification preservation." This repo's own established
 // "plain fakes, no mocking library" convention (suppliers.service.spec.ts,
 // quotations.service.spec.ts) -- a Map-backed fake WorkOrder repository
-// plus hand-typed fake JobSystemsService/JobActionsService/WorkType
-// repository, none of it a real database. Real FK/unique-constraint
-// enforcement is a DB-level fact already specified by Phase 1's own
-// migration SQL and is out of reach here, same documented limitation
-// suppliers.service.spec.ts states for its own fakes.
+// plus hand-typed fake JobSystemsService/JobActionsService, none of it a
+// real database. Real FK/unique-constraint enforcement is a DB-level fact
+// already specified by Phase 1's own migration SQL and is out of reach
+// here, same documented limitation suppliers.service.spec.ts states for
+// its own fakes.
+//
+// claude_prompt.txt ("Backend Fix -- Work Order Legacy Column Mapping &
+// Vessel Abbreviation DTO"), Issue 1: updated for the entity/service
+// changes that round made -- WorkOrder no longer has jobSystem/workTypeId
+// columns, WorkOrderService's constructor no longer takes a WorkType
+// repository, and createForProject()/CreateWorkOrderForProjectInput no
+// longer accept workTypeId at all (operations.work_types, which that
+// legacy bridge read, is dropped by the already-executed
+// 1796208000000-RetireLegacyWorkOrderClassification). The fake WorkType
+// repository and its "legacy workTypeId bridges to job_systems" test were
+// removed accordingly, not merely adjusted.
+//
+// claude_prompt.txt ("Complete Work Order Job Classification Migration
+// -- Backend & Frontend"), section 2.2: the legacy `jobSystem` enum
+// bridge is now removed too (CreateWorkOrderDto/UpdateWorkOrderDto no
+// longer have a `jobSystem` field at all, and the `JobSystem` enum itself
+// no longer exists). The three tests below that exercised that bridge
+// ("DEPRECATED legacy jobSystem enum...", "legacy jobSystem is silently
+// ignored...", "both jobSystemId and the legacy jobSystem are sent...")
+// are removed -- there is nothing left for them to exercise. Every
+// remaining test in this file already used jobSystemId/jobActionId only.
 
 function makeJobSystemRow(overrides: Partial<JobSystemMaster> = {}): JobSystemMaster {
   return { id: randomUUID(), code: 0, name: 'Others', isActive: true, createdAt: new Date(), updatedAt: new Date(), ...overrides } as JobSystemMaster;
@@ -66,12 +86,6 @@ function makeFakeJobActionsService(rows: JobActionMaster[]) {
   } as unknown as import('../job-classifications/job-actions.service').JobActionsService;
 }
 
-function makeFakeWorkTypeRepository(rows: WorkType[]) {
-  return {
-    findOne: async ({ where }: { where: { id: string } }) => rows.find((r) => r.id === where.id) ?? null,
-  } as unknown as import('typeorm').Repository<WorkType>;
-}
-
 function baseCreateDto(overrides: Partial<CreateWorkOrderDto> = {}): CreateWorkOrderDto {
   return {
     number: 'WO-1',
@@ -88,10 +102,9 @@ function baseCreateDto(overrides: Partial<CreateWorkOrderDto> = {}): CreateWorkO
 // Builds a WorkOrderService wired entirely to in-memory fakes -- a single
 // Map backs the WorkOrder "table" so create()/update()/findOne() all see
 // a consistent row, exactly like a real repository would.
-function makeService(opts: { jobSystems?: JobSystemMaster[]; jobActions?: JobActionMaster[]; workTypes?: WorkType[] } = {}) {
+function makeService(opts: { jobSystems?: JobSystemMaster[]; jobActions?: JobActionMaster[] } = {}) {
   const jobSystems = opts.jobSystems ?? [];
   const jobActions = opts.jobActions ?? [];
-  const workTypes = opts.workTypes ?? [];
   const rows = new Map<string, WorkOrder>();
   let saveCount = 0;
 
@@ -102,8 +115,6 @@ function makeService(opts: { jobSystems?: JobSystemMaster[]; jobActions?: JobAct
     return {
       jobSystemId: null,
       jobActionId: null,
-      jobSystem: null,
-      workTypeId: null,
       ...entity,
     } as WorkOrder;
   }
@@ -147,7 +158,6 @@ function makeService(opts: { jobSystems?: JobSystemMaster[]; jobActions?: JobAct
     dataSource,
     makeFakeJobSystemsService(jobSystems),
     makeFakeJobActionsService(jobActions),
-    makeFakeWorkTypeRepository(workTypes),
   );
   return { service, rows, getSaveCount: () => saveCount };
 }
@@ -172,33 +182,7 @@ test('create(): a nonexistent jobSystemId 404s', async () => {
   await assert.rejects(() => service.create(baseCreateDto({ jobSystemId: randomUUID() })), NotFoundException);
 });
 
-test('create(): the DEPRECATED legacy `jobSystem` enum, with no jobSystemId sent, is translated via the same code mapping Phase 1\'s migration backfill used -- and the raw legacy column is still written too, unchanged, for the live frontend\'s own read path', async () => {
-  // JOB_SYSTEM_ENUM_TO_CODE: WATER_MAKER -> code 3 (see work-orders.service.ts).
-  const waterMaker = makeJobSystemRow({ code: 3, name: 'Water Maker' });
-  const { service } = makeService({ jobSystems: [waterMaker] });
-  const result = await service.create(baseCreateDto({ jobSystem: JobSystem.WATER_MAKER }));
-  assert.equal(result.jobSystemId, waterMaker.id);
-  assert.equal(result.jobSystem, JobSystem.WATER_MAKER, 'legacy raw column must still be written, unchanged');
-  assert.deepEqual(result.jobSystemInfo, { id: waterMaker.id, code: 3, name: 'Water Maker', isActive: true });
-});
-
-test('create(): legacy `jobSystem` is silently ignored (no error) when no Master row exists yet for its code -- jobSystemId just stays null', async () => {
-  const { service } = makeService();
-  const result = await service.create(baseCreateDto({ jobSystem: JobSystem.CLEANING }));
-  assert.equal(result.jobSystemId, null);
-  assert.equal(result.jobSystem, JobSystem.CLEANING);
-  assert.equal(result.jobSystemInfo, null);
-});
-
-test('create(): when both jobSystemId and the legacy jobSystem are sent, the direct jobSystemId wins', async () => {
-  const chosen = makeJobSystemRow({ code: 5, name: 'Cooling' });
-  const other = makeJobSystemRow({ code: 6, name: 'Cleaning' });
-  const { service } = makeService({ jobSystems: [chosen, other] });
-  const result = await service.create(baseCreateDto({ jobSystemId: chosen.id, jobSystem: JobSystem.CLEANING }));
-  assert.equal(result.jobSystemId, chosen.id);
-});
-
-test('update(): omitting jobSystemId/jobSystem/jobActionId entirely leaves the existing classification untouched', async () => {
+test('update(): omitting jobSystemId/jobActionId entirely leaves the existing classification untouched', async () => {
   const system = makeJobSystemRow();
   const { service } = makeService({ jobSystems: [system] });
   const created = await service.create(baseCreateDto({ jobSystemId: system.id }));
@@ -237,16 +221,24 @@ test('update(): explicit jobSystemId: null clears an existing classification', a
   assert.equal(updated!.jobSystemInfo, null);
 });
 
-test('createForProject(): the deprecated legacy workTypeId bridges to the job_systems row sharing the same code', async () => {
-  const workType = { id: randomUUID(), code: 4, name: 'Plumbing', createdAt: new Date(), updatedAt: new Date() } as WorkType;
+// claude_prompt.txt ("Backend Fix -- Work Order Legacy Column Mapping &
+// Vessel Abbreviation DTO"), Issue 1 regression test: replaces the removed
+// "legacy workTypeId bridges to job_systems" test above -- that bridge
+// read operations.work_types, which 1796208000000-
+// RetireLegacyWorkOrderClassification drops entirely, so it no longer
+// exists at all. createForProject() must create a Work Order correctly
+// using only jobSystemId/jobActionId, with no workTypeId input accepted
+// and no attempt to write a work_type_id column (the exact 42703 this
+// task's Issue 1 reports).
+test('createForProject(): creates a Work Order using only jobSystemId/jobActionId -- no workTypeId input, no work_type_id column write', async () => {
   const plumbingMaster = makeJobSystemRow({ code: 4, name: 'Plumbing' });
-  const { service } = makeService({ jobSystems: [plumbingMaster], workTypes: [workType] });
+  const { service } = makeService({ jobSystems: [plumbingMaster] });
   const result = await service.createForProject(
     {
       projectId: randomUUID(),
       createdBy: randomUUID(),
       title: 'Project WO',
-      workTypeId: workType.id,
+      jobSystemId: plumbingMaster.id,
       scheduleStart: '2026-01-01',
       scheduleEnd: '2026-01-02',
       priority: WorkOrderPriority.MEDIUM,
@@ -256,7 +248,7 @@ test('createForProject(): the deprecated legacy workTypeId bridges to the job_sy
     randomUUID(),
   );
   assert.equal(result.jobSystemId, plumbingMaster.id);
-  assert.equal(result.workTypeId, workType.id, 'the raw legacy work_type_id column is still written too, unchanged');
+  assert.equal((result as unknown as Record<string, unknown>).workTypeId, undefined, 'workTypeId must never be echoed back -- the column is gone');
 });
 
 test('findOne(): a Work Order created before Phase 1 (jobSystemId/jobActionId both null) reports jobSystemInfo/jobActionInfo as null, not an error', async () => {

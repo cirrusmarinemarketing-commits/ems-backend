@@ -123,9 +123,28 @@ export class SalesService {
     return sales;
   }
 
+  // claude_prompt.txt ("Align stock_invoices with the stock-system form,
+  // add invoice routes and permissions in ems-backend, hide invoice sales
+  // from the Approval Center"), section 4: read-only, derived from
+  // stock_invoices.invoices.sale_id -- no FK/relation exists between the
+  // two schemas, so this is a plain query, not a join the ORM can express.
+  private async attachInvoiceIds(sales: Sale[]): Promise<Sale[]> {
+    if (sales.length === 0) return sales;
+    const rows: { id: string; sale_id: string }[] = await this.dataSource.query(
+      `SELECT id, sale_id FROM stock_invoices.invoices WHERE sale_id = ANY($1)`,
+      [sales.map((s) => s.id)],
+    );
+    const bySaleId = new Map(rows.map((r) => [r.sale_id, r.id]));
+    for (const sale of sales) {
+      sale.invoiceId = bySaleId.get(sale.id) ?? null;
+    }
+    return sales;
+  }
+
   async findAll(): Promise<Sale[]> {
     await this.requestExpiryService.expireStaleRequests();
     const sales = await this.dataSource.getRepository(Sale).find({ order: { createdAt: 'DESC' } });
+    await this.attachInvoiceIds(sales);
     return this.attachNames(sales);
   }
 
@@ -133,6 +152,7 @@ export class SalesService {
     await this.requestExpiryService.expireStaleRequests();
     const sale = await this.dataSource.getRepository(Sale).findOne({ where: { id } });
     if (!sale) throw new NotFoundException(`Sale ${id} not found`);
+    await this.attachInvoiceIds([sale]);
     await this.attachNames([sale]);
     const lines = await this.dataSource.getRepository(SaleLine).find({ where: { saleId: id } });
     return { ...sale, lines };

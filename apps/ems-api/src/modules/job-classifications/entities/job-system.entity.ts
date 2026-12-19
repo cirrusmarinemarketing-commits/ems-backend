@@ -20,6 +20,14 @@ import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateCol
 // collision now, deliberately, rather than deferring a rename to that
 // later phase.
 //
+// claude_prompt.txt ("Complete Work Order Job Classification Migration
+// -- Backend & Frontend"), section 2.1/2.2: the `JobSystem` enum and the
+// `operations.work_types`/`WorkType` entity this comment warns about have
+// both since been removed entirely -- the collision this class name was
+// chosen to avoid can no longer happen. Kept as `JobSystemMaster` anyway
+// rather than renamed back to `JobSystem` -- that would be a purely
+// cosmetic rename, not required by this round's scope.
+//
 // Section 8 scope: entity only, this phase -- no controller/service/
 // DTO/module (no Master CRUD API yet, and no NestJS module registration
 // is needed for this entity to exist: TypeORM entities are discovered

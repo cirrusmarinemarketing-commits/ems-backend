@@ -12,4 +12,13 @@ export class UpdateVesselDto {
   @IsString()
   @IsNotEmpty()
   name?: string;
+
+  // claude_prompt.txt ("Backend Fix -- Work Order Legacy Column Mapping &
+  // Vessel Abbreviation DTO"), Issue 2: see create-vessel.dto.ts's own
+  // comment on this field -- same optional, non-empty-not-required
+  // convention. Omitting it on a PATCH leaves the existing value
+  // unchanged, same as every other optional field on this DTO.
+  @IsOptional()
+  @IsString()
+  vesselAbbreviation?: string;
 }

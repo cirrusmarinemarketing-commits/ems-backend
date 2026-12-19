@@ -46,12 +46,17 @@ export class JobSystemsService {
   // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
   // Order Integration"), Section 5: used only by WorkOrderService's
   // legacy-classification translation bridge (resolving a caller-supplied
-  // legacy `jobSystem` enum value, or a legacy `workTypeId`'s own code, to
-  // the equivalent Master Table row) -- never called from this module's
-  // own controller. Returns null rather than throwing, since "no Master
-  // row exists yet for this code" is a valid, non-error outcome for that
-  // bridge (it just leaves jobSystemId unresolved rather than failing the
-  // whole request).
+  // legacy `jobSystem` enum value to the equivalent Master Table row) --
+  // never called from this module's own controller. Returns null rather
+  // than throwing, since "no Master row exists yet for this code" is a
+  // valid, non-error outcome for that bridge (it just leaves jobSystemId
+  // unresolved rather than failing the whole request).
+  //
+  // claude_prompt.txt ("Backend Fix -- Work Order Legacy Column Mapping &
+  // Vessel Abbreviation DTO"), Issue 1: the other bridge this method used
+  // to also serve (a legacy `workTypeId`'s own code) is removed --
+  // operations.work_types, which that bridge read, is dropped entirely by
+  // the already-executed 1796208000000-RetireLegacyWorkOrderClassification.
   findByCode(code: number): Promise<JobSystemMaster | null> {
     return this.repository.findOne({ where: { code } });
   }

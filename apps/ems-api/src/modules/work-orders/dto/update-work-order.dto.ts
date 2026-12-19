@@ -1,7 +1,6 @@
 import { IsArray, IsBoolean, IsDateString, IsEnum, IsNumber, IsOptional, IsString, ValidateIf } from 'class-validator';
 import { IsUuidLike } from '../../../common/is-uuid-like';
 import {
-  JobSystem,
   WorkOrderPriority,
   WorkOrderStatus,
   WorkOrderType,
@@ -24,13 +23,10 @@ export class UpdateWorkOrderDto {
   @IsEnum(WorkOrderType)
   type?: WorkOrderType;
 
-  // DEPRECATED -- see create-work-order.dto.ts's own comment on this
-  // field (same reasoning, same translate-to-jobSystemId behavior).
-  @IsOptional()
-  @ValidateIf((_, v) => v !== null && v !== undefined)
-  @IsEnum(JobSystem)
-  jobSystem?: JobSystem | null;
-
+  // claude_prompt.txt ("Complete Work Order Job Classification Migration
+  // -- Backend & Frontend"), section 2.2: `jobSystem` removed -- see
+  // create-work-order.dto.ts's own updated comment.
+  //
   // claude_prompt.txt ("Phase 2 -- Backend Job Classification CRUD & Work
   // Order Integration"), Section 4: see create-work-order.dto.ts's own
   // comment -- same fields, same validation, same precedence over
