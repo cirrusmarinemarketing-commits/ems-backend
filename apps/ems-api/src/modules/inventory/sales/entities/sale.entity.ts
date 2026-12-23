@@ -84,14 +84,36 @@ export class Sale {
   @Column({ name: 'note', type: 'text', nullable: true })
   note: string | null;
 
-  // claude_prompt.txt ("Align stock_invoices with the stock-system form,
-  // add invoice routes and permissions in ems-backend, hide invoice sales
-  // from the Approval Center"), section 4: "add the minimum to the
-  // GET /inventory/sales response so the frontend can tell which sales
-  // belong to an invoice ... a nullable invoice reference derived from
-  // stock_invoices.invoices.sale_id." Not a @Column -- stock_invoices is a
-  // different schema with no FK pointing back at inventory.sales; filled
-  // in read-only by SalesService from a separate query, same pattern as
-  // createdByName/reviewedByName above.
-  invoiceId: string | null;
+  // Invoice data (migration 1796213000000); invoice_no is set by a database trigger, never written here.
+  @Column({ name: 'company_id', type: 'uuid', nullable: true })
+  companyId: string | null;
+
+  @Column({ name: 'invoice_no', type: 'text', nullable: true, insert: false, update: false })
+  invoiceNo: string | null;
+
+  @Column({ name: 'credit_days', type: 'int', default: 0 })
+  creditDays: number;
+
+  @Column({ name: 'discount_percent', type: 'numeric', precision: 5, scale: 2, nullable: true })
+  discountPercent: string | null;
+
+  // Payment due date and time (migration 1796214000000); NULL on sales made before it existed.
+  @Column({ name: 'due_at', type: 'timestamptz', nullable: true })
+  dueAt: Date | null;
+
+  // Read-only values attached by SalesService from v_sale_totals / sale_deliveries / sale_rejections, not columns.
+  totals?: SaleTotals;
+  // Bangkok calendar date of dueAt (or created_at + credit_days for old sales).
+  dueDate?: string | null;
+  deliveredAt?: Date | null;
+  deliveredBy?: string | null;
+  rejections?: { id: string; remark: string; rejectedBy: string; rejectedAt: Date }[];
 }
+
+export type SaleTotals = {
+  linesSubtotal: string;
+  discountAmount: string;
+  netTotal: string;
+  cardFeeAmount: string;
+  grandTotal: string;
+};

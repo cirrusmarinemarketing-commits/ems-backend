@@ -10,7 +10,6 @@ import { StockReservationsModule } from './stock-reservations/stock-reservations
 import { ItemLotsModule } from './item-lots/item-lots.module';
 import { ReturnsModule } from './returns/returns.module';
 import { SalesModule } from './sales/sales.module';
-import { InvoicesModule } from './invoices/invoices.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { RequestExpiryModule } from './request-expiry/request-expiry.module';
 import { InventoryUploadsModule } from './uploads/uploads.module';
@@ -65,11 +64,6 @@ import { DamagedItemsModule } from './damaged-items/damaged-items.module';
     ItemLotsModule,
     ReturnsModule,
     SalesModule,
-    // claude_prompt.txt ("Align stock_invoices with the stock-system
-    // form..."): new module, sibling of SalesModule -- stock_invoices.invoices
-    // is a separate document from inventory.sales, with its own routes,
-    // entities and permission codes (section 2/3 of that task).
-    InvoicesModule,
     DashboardModule,
     RequestExpiryModule,
     InventoryUploadsModule,

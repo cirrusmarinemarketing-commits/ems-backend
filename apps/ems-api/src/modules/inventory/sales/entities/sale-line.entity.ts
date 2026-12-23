@@ -29,6 +29,13 @@ export class SaleLine {
   @Column({ name: 'line_total', type: 'numeric', precision: 14, scale: 2, insert: false, update: false })
   lineTotal: string;
 
+  @Column({ name: 'discount_percent', type: 'numeric', precision: 5, scale: 2, nullable: true })
+  discountPercent: string | null;
+
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;
+
+  // Read-only values attached by SalesService from v_sale_line_totals, not columns.
+  lineDiscountAmount?: string;
+  lineNet?: string;
 }

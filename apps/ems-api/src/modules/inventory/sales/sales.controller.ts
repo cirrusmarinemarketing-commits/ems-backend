@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { SalesService } from './sales.service';
 import { CreateSaleDto } from './dto/create-sale.dto';
+import { RejectSaleDto } from './dto/reject-sale.dto';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '../../auth/guards/permission.guard';
 import { RequirePermission } from '../../auth/decorators/require-permission.decorator';
@@ -50,7 +51,23 @@ export class SalesController {
 
   @UseGuards(JwtAuthGuard)
   @Post(':id/reject')
-  reject(@Param('id') id: string, @CurrentUser() user: User) {
-    return this.service.rejectSale(id, user.id);
+  reject(@Param('id') id: string, @Body() dto: RejectSaleDto, @CurrentUser() user: User) {
+    return this.service.rejectSale(id, user.id, dto?.remark);
+  }
+
+  // Edit a rejected sale and send it back for approval (same permission as creating a sale).
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('requisitions.create')
+  @Post(':id/resubmit')
+  resubmit(@Param('id') id: string, @Body() dto: CreateSaleDto) {
+    return this.service.resubmitSale(id, dto);
+  }
+
+  // Record that the invoice of an approved sale was delivered to the customer (same permission as approving).
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('requisitions.approve')
+  @Post(':id/deliver')
+  deliver(@Param('id') id: string, @CurrentUser() user: User) {
+    return this.service.deliverSale(id, user.id);
   }
 }
