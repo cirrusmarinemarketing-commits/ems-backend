@@ -5,6 +5,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { PermissionsService } from '../auth/permissions.service';
 import { User } from '../user-access/entities/user.entity';
+import { ParseUuidLikePipe } from '../../common/parse-uuid-like.pipe';
 
 @Controller('attendance')
 export class AttendanceRecordController {
@@ -43,7 +44,7 @@ export class AttendanceRecordController {
 
   @UseGuards(JwtAuthGuard)
   @Get(':id')
-  async findOne(@Param('id') id: string, @CurrentUser() user: User) {
+  async findOne(@Param('id', ParseUuidLikePipe) id: string, @CurrentUser() user: User) {
     await this.permissionsService.assertPermissionOrTechnician(user.id, 'attendance.read');
     const record = await this.service.findOne(id);
     if (!record) throw new NotFoundException(`AttendanceRecord ${id} not found`);

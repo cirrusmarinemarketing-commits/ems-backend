@@ -5,6 +5,7 @@ import { UpdateProjectDto } from './dto/update-project.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '../auth/guards/permission.guard';
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
+import { ParseUuidLikePipe } from '../../common/parse-uuid-like.pipe';
 
 const UUID_PARAM = ':id';
 
@@ -24,7 +25,7 @@ export class ProjectsController {
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('projects.read')
   @Get(UUID_PARAM)
-  async findOne(@Param('id') id: string) {
+  async findOne(@Param('id', ParseUuidLikePipe) id: string) {
     const project = await this.projectsService.findOne(id);
     if (!project) throw new NotFoundException(`Project ${id} not found`);
     return project;
@@ -40,7 +41,7 @@ export class ProjectsController {
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('projects.update')
   @Patch(UUID_PARAM)
-  async update(@Param('id') id: string, @Body() dto: UpdateProjectDto) {
+  async update(@Param('id', ParseUuidLikePipe) id: string, @Body() dto: UpdateProjectDto) {
     const existing = await this.projectsService.findOne(id);
     if (!existing) throw new NotFoundException(`Project ${id} not found`);
     return this.projectsService.update(id, dto);
@@ -50,7 +51,7 @@ export class ProjectsController {
   @RequirePermission('projects.delete')
   @Delete(UUID_PARAM)
   @HttpCode(204)
-  async remove(@Param('id') id: string) {
+  async remove(@Param('id', ParseUuidLikePipe) id: string) {
     const existing = await this.projectsService.findOne(id);
     if (!existing) throw new NotFoundException(`Project ${id} not found`);
     await this.projectsService.remove(id);
