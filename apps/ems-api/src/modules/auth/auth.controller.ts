@@ -11,12 +11,14 @@ import {
   UseGuards,
 } from '@nestjs/common';
 
+import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 
 import { AuthService } from './auth.service';
 import { LoginDto } from './dto/login.dto';
 import { QtHandoffExchangeDto } from './dto/qt-handoff-exchange.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { LoginThrottlerGuard } from './guards/login-throttler.guard';
 import { PermissionGuard } from './guards/permission.guard';
 import { RequirePermission } from './decorators/require-permission.decorator';
 import { CurrentUser } from './decorators/current-user.decorator';
@@ -66,6 +68,8 @@ export class AuthController {
   /**
    * Login
    */
+  @UseGuards(LoginThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
   @Post('login')
   async login(
     @Body() dto: LoginDto,
@@ -143,6 +147,8 @@ export class AuthController {
    * leaves the browser's shared cookie in sync with the new session too,
    * not just this tab's own sessionStorage.
    */
+  @UseGuards(LoginThrottlerGuard)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('qt-handoff/exchange')
   async qtHandoffExchange(
     @Body() dto: QtHandoffExchangeDto,

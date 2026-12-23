@@ -1,5 +1,6 @@
 import 'reflect-metadata';
 import { NestFactory } from '@nestjs/core';
+import helmet from 'helmet';
 import { BadRequestException, HttpException, ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
 import { PostgresExceptionFilter } from './common/filters/postgres-exception.filter';
@@ -17,6 +18,8 @@ function lanAddresses(): string[] {
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+  app.use(helmet());
+  app.getHttpAdapter().getInstance().disable('x-powered-by');
   // เปิดให้ทุก origin ชั่วคราว (ใช้ในเครือข่ายภายใน) ค่อยจำกัดทีหลัง
   app.enableCors({
     origin: true,
