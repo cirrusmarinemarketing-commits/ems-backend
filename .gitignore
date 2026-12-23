@@ -29,3 +29,6 @@ temp/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Database dumps containing real data
+schema_dump_*(with_data)*.sql
