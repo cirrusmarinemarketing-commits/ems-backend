@@ -50,6 +50,7 @@ export interface CreateWorkOrderForProjectInput {
   // jobSystemId/jobActionId remain the only classification inputs here.
   jobSystemId?: string | null;
   jobActionId?: string | null;
+  jobCode?: string;
   priority?: WorkOrderPriority;
   status?: WorkOrderStatus;
   scheduleStart: string;
@@ -63,6 +64,7 @@ export interface UpdateWorkOrderForProjectInput {
   description?: string;
   jobSystemId?: string | null;
   jobActionId?: string | null;
+  jobCode?: string;
   priority?: WorkOrderPriority;
   status?: WorkOrderStatus;
   scheduleStart?: string;
@@ -582,7 +584,9 @@ export class WorkOrderService {
         estimatedCost: rest.estimatedCost?.toString(),
       });
       const saved = await this.workOrderRepository.save(entity);
-      const withProgress = await this.attachProgress(saved);
+      // Reload so DB-generated values (job_code) are returned.
+      const reloaded = (await this.workOrderRepository.findOne({ where: { id: saved.id } })) ?? saved;
+      const withProgress = await this.attachProgress(reloaded);
       return this.attachJobClassification({ ...withProgress, technicians: [], quotationIds: [] });
     } catch (err) {
       rethrowDbError(err);
@@ -730,6 +734,7 @@ export class WorkOrderService {
           type: WorkOrderType.OTHER,
           jobSystemId: classificationPatch.jobSystemId ?? null,
           jobActionId: classificationPatch.jobActionId ?? null,
+          jobCode: input.jobCode ?? null,
           priority: input.priority,
           status: input.status,
           projectId: input.projectId,

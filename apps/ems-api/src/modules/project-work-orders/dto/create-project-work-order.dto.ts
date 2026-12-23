@@ -1,5 +1,6 @@
 import { IsArray, IsBoolean, IsDateString, IsEnum, IsOptional, IsString } from 'class-validator';
 import { IsUuidLike } from '../../../common/is-uuid-like';
+import { JobCodeField } from '../../work-orders/dto/job-code.decorator';
 import { WorkOrderPriority, WorkOrderStatus } from '../../work-orders/dto/create-work-order.dto';
 
 // claude_prompt.txt ("Backend phase 2 of the ship-repair project system"),
@@ -38,6 +39,9 @@ export class CreateProjectWorkOrderDto {
   @IsOptional()
   @IsUuidLike()
   jobActionId?: string;
+
+  @JobCodeField()
+  jobCode?: string;
 
   @IsOptional()
   @IsEnum(WorkOrderPriority)

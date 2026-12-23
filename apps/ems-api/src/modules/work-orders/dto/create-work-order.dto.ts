@@ -1,5 +1,6 @@
 import { IsArray, IsBoolean, IsDateString, IsEnum, IsNumber, IsOptional, IsString, ValidateIf } from 'class-validator';
 import { IsUuidLike } from '../../../common/is-uuid-like';
+import { JobCodeField } from './job-code.decorator';
 
 export enum WorkOrderType {
   MAINTENANCE = 'maintenance',
@@ -72,6 +73,9 @@ export class CreateWorkOrderDto {
   @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsUuidLike()
   jobActionId?: string | null;
+
+  @JobCodeField()
+  jobCode?: string;
 
   @IsOptional()
   @IsEnum(WorkOrderPriority)
