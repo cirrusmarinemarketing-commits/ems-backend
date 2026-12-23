@@ -206,3 +206,37 @@ test('shiftKey helper matches daysBetweenBangkokDateKeys for a 7-day shift', () 
   const shifted = shiftKey(TODAY_KEY, -7);
   assert.equal(daysBetweenBangkokDateKeys(TODAY_KEY, shifted), -7);
 });
+
+test('a missing attendance 409 carries the stable OFFICE_REPORT_ATTENDANCE_REQUIRED errorCode', async () => {
+  const { service } = makeService({ [TODAY_KEY]: { check_in_at: new Date(), check_out_at: null } });
+
+  await assert.rejects(
+    () => service.create('tech-1', 'creator-1', baseDto()),
+    (err: unknown) => {
+      const response = (err as ConflictException).getResponse() as { errorCode?: string };
+      return err instanceof ConflictException && response.errorCode === 'OFFICE_REPORT_ATTENDANCE_REQUIRED';
+    },
+  );
+});
+
+test('a check-out earlier than the check-in is treated as missing attendance', async () => {
+  const { service } = makeService({
+    [TODAY_KEY]: { check_in_at: new Date('2026-01-01T09:00:00Z'), check_out_at: new Date('2026-01-01T01:00:00Z') },
+  });
+
+  await assert.rejects(
+    () => service.create('tech-1', 'creator-1', baseDto()),
+    (err: unknown) => err instanceof ConflictException,
+  );
+});
+
+test('the attendance lookup also reads device scans, so app/fingerprint scans count', async () => {
+  const { service, getQueryLog } = makeService({
+    [TODAY_KEY]: { check_in_at: new Date('2026-01-01T01:00:00Z'), check_out_at: new Date('2026-01-01T09:00:00Z') },
+  });
+
+  await service.create('tech-1', 'creator-1', baseDto());
+
+  const sql = getQueryLog().map((q) => q.sql).join(' ');
+  assert.ok(sql.includes('hr.device_scans') && sql.includes('hr.attendance_windows'));
+});

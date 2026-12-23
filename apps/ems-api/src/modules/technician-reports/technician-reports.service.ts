@@ -290,19 +290,35 @@ export class TechnicianReportService {
   // resolveOfficeReportWorkDateKey() above before ever reaching this
   // method, so by the time this query runs, `workDateKey` is always
   // already a real, in-range calendar date.
+  // Earliest counted in-scan and latest counted out-scan of the work date (hr.device_scans, which app and fingerprint scans write), merged with the legacy daily summary.
   private async resolveAttendanceWindowForWorkDate(employeeId: string, workDateKey: string): Promise<{ checkInAt: Date; checkOutAt: Date }> {
     const rows: { check_in_at: Date | null; check_out_at: Date | null }[] = await this.dataSource.query(
-      `SELECT check_in_at, check_out_at FROM hr.attendance_records WHERE employee_id = $1 AND date = $2`,
+      `SELECT
+         LEAST(
+           (SELECT check_in_at FROM hr.attendance_records WHERE employee_id = $1 AND date = $2),
+           (SELECT min(s.scanned_at) FROM hr.device_scans s
+              JOIN hr.attendance_windows w ON w.code = s.window_code AND w.kind = 'in'
+             WHERE s.user_id = $1 AND s.work_date = $2 AND s.counted)
+         ) AS check_in_at,
+         GREATEST(
+           (SELECT check_out_at FROM hr.attendance_records WHERE employee_id = $1 AND date = $2),
+           (SELECT max(s.scanned_at) FROM hr.device_scans s
+              JOIN hr.attendance_windows w ON w.code = s.window_code AND w.kind = 'out'
+             WHERE s.user_id = $1 AND s.work_date = $2 AND s.counted)
+         ) AS check_out_at`,
       [employeeId, workDateKey],
     );
-    if (rows.length === 0 || !rows[0].check_in_at || !rows[0].check_out_at) {
+    const checkInAt = rows[0]?.check_in_at;
+    const checkOutAt = rows[0]?.check_out_at;
+    if (!checkInAt || !checkOutAt || checkOutAt.getTime() < checkInAt.getTime()) {
       throw new ConflictException(
         workDateKey === toBangkokDateKey(new Date())
           ? 'You must clock in and clock out for today before filing a report for it.'
           : `You must have clocked in and clocked out on ${workDateKey} before filing a report for that date.`,
+        { errorCode: 'OFFICE_REPORT_ATTENDANCE_REQUIRED' },
       );
     }
-    return { checkInAt: rows[0].check_in_at, checkOutAt: rows[0].check_out_at };
+    return { checkInAt, checkOutAt };
   }
 
   // [Office reports as Daily Task Reports] A free-standing daily activity
