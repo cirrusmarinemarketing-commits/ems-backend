@@ -40,7 +40,17 @@ import { PermissionGuard } from './guards/permission.guard';
         return {
           secret,
           signOptions: {
-            expiresIn: '24h',
+            // Extended from 24h -- users were being forced to log back in
+            // far more often than the 24h setting implied, which pointed at
+            // something other than this value (dev-server restarts don't
+            // invalidate a token: JWT_SECRET is read from .env, which is
+            // stable across restarts, and the DB is synchronize:false so it
+            // isn't wiped either). Widening this is a real improvement
+            // either way -- less friction -- but if unwanted re-logins
+            // persist after this change, capture the Network tab on the
+            // next occurrence (look for the first 401 and what triggered
+            // it) rather than assuming this value is still the cause.
+            expiresIn: '7d',
           },
         };
       },

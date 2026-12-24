@@ -93,6 +93,8 @@ type LineRow = {
   // line's external_part_id -- null for every line that isn't an external
   // part, or whose part never had this column populated.
   import_tax_amount: number | null;
+  // Same join: the part's own stored import tax rate (%)
+  import_tax_percent: number | null;
 };
 
 type GroupRow = {
@@ -264,7 +266,8 @@ export class CostProfitService {
       `SELECT ql.quotation_id, ql.line_type::text, ql.description, ql.quantity::float8, ql.unit_price::float8, ql.unit,
               ql.unit_cost::float8, ql.unit_cost_foreign::float8, ql.markup_percent::float8, ql.price_includes_vat,
               ql.external_group_id, ql.sort_order,
-              qep.import_tax_amount::float8 AS import_tax_amount
+              qep.import_tax_amount::float8 AS import_tax_amount,
+              qep.import_tax_percent::float8 AS import_tax_percent
        FROM sales.quotation_lines ql
        LEFT JOIN sales.quotation_external_parts qep ON qep.id = ql.external_part_id
        WHERE ql.quotation_id = ANY($1::uuid[])`,
@@ -353,6 +356,7 @@ export class CostProfitService {
         externalGroupId: l.external_group_id,
         sortOrder: l.sort_order,
         importTaxAmount: l.import_tax_amount,
+        importTaxPercent: l.import_tax_percent,
       }));
 
       return {

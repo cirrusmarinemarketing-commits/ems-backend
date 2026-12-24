@@ -79,6 +79,8 @@ export type RawLine = {
   // line's external_part_id), when this line is an external part and that
   // column was populated at save time. Null for every other line kind.
   importTaxAmount: number | null;
+  // The part's stored import tax rate (quotation_external_parts.import_tax_percent); optional for older callers
+  importTaxPercent?: number | null;
 };
 
 export type RawExternalPart = {
@@ -253,6 +255,8 @@ export type ReportLine = {
   // display only. See computeImportTaxAmount() for the stored-vs-fallback
   // source rule.
   importTaxAmount: number | null;
+  // Rate behind importTaxAmount (same stored-vs-fallback rule); display only
+  importTaxPercent: number | null;
   // claude_prompt.txt ("Cost & Profit report: export one quotation as
   // PDF"), rule 3: new read-only field -- per-unit THB cost ("Cost price
   // THB Per Unit" column), 'part'/'stock' lines only, null otherwise. This
@@ -576,6 +580,14 @@ function computeImportTaxAmount(line: RawLine, group: RawGroup | null, hasImport
   return round2(lineTotalIncVat * (group.importTaxPercent / 100));
 }
 
+// Percent shown next to computeImportTaxAmount: the part's stored rate when the stored amount is used, else the lot's rate
+function computeImportTaxPercent(line: RawLine, group: RawGroup | null, hasImportTaxLineStored: boolean): number | null {
+  if (!group || !hasImportTaxLineStored) return null;
+  if (line.importTaxAmount != null) return line.importTaxPercent ?? null;
+  if (group.importTaxPercent == null || group.importTaxPercent <= 0) return null;
+  return group.importTaxPercent;
+}
+
 // claude_prompt.txt ("Cost & Profit — make line Revenue inc. VAT match the
 // quotation TOTAL..."), Step 0.1/Change 1: this is the v196 "markup price
 // WITHOUT VAT = cost x (1 + markup)" helper -- no longer used as a line's
@@ -654,6 +666,7 @@ function buildPartOrStockLine(line: RawLine, group: RawGroup | null, hasImportTa
     costBank,
     costKnown,
     importTaxAmount: computeImportTaxAmount(line, group, hasImportTaxLineStored),
+    importTaxPercent: computeImportTaxPercent(line, group, hasImportTaxLineStored),
     unitCostThb: line.unitCost,
   };
 }
@@ -692,6 +705,7 @@ function buildShippingLine(group: RawGroup, rule: ShippingRule): ReportLine {
     costBank,
     costKnown: true,
     importTaxAmount: null,
+    importTaxPercent: null,
     unitCostThb: null,
   };
 }
@@ -719,6 +733,7 @@ function buildImportTaxLine(group: RawGroup): ReportLine {
     costBank: amount,
     costKnown: true,
     importTaxAmount: null,
+    importTaxPercent: null,
     unitCostThb: null,
   };
 }
@@ -750,6 +765,7 @@ function buildCtlLine(ctlTotal: number): ReportLine {
     costBank: null,
     costKnown: false,
     importTaxAmount: null,
+    importTaxPercent: null,
     unitCostThb: null,
   };
 }
@@ -781,6 +797,7 @@ function buildDiscountLine(discountAmount: number): ReportLine {
     costBank: 0,
     costKnown: true,
     importTaxAmount: null,
+    importTaxPercent: null,
     unitCostThb: null,
   };
 }
