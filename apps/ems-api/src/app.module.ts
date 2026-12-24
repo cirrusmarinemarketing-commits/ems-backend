@@ -32,6 +32,7 @@ import { HrAssistantModule } from './modules/hr-assistant/hr-assistant.module';
 import { WorkflowAutomatorModule } from './modules/workflow-automator/workflow-automator.module';
 import { CrmModule } from './modules/crm/crm.module';
 import { SalesModule } from './modules/sales/sales.module';
+import { CostControlModule } from './modules/cost-control/cost-control.module';
 import { ProcurementModule } from './modules/procurement/procurement.module';
 import { PortalModule } from './modules/portal/portal.module';
 import { WorkAssignmentModule } from './modules/work-assignments/work-assignments.module';
@@ -146,6 +147,7 @@ function requireDbConfig(config: ConfigService, key: string): string {
     WorkflowAutomatorModule,
     CrmModule,
     SalesModule,
+    CostControlModule,
     ProcurementModule,
     PortalModule,
     WorkAssignmentModule,
