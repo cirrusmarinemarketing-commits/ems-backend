@@ -5,7 +5,7 @@ import { Quotation } from './entities/quotation.entity';
 import { CreateQuotationDto } from './dto/create-quotation.dto';
 import { UpdateQuotationDto } from './dto/update-quotation.dto';
 import { rethrowDbError } from '../../../common/db-error.util';
-import { generateQuotationNumber } from './quotation-number.util';
+import { generateQuotationNumber, renumberForCompany } from './quotation-number.util';
 import { addOneMonth, bangkokToday, computeQuotationFields, isUuidLike, type BuiltGroup } from './quotation-build.util';
 import {
   hasPricedCtlCostInPayload,
@@ -562,8 +562,8 @@ export class QuotationService {
         throw new BadRequestException({ error: 'valid companyId is required' });
       }
 
-      const companies: { id: string; is_active: boolean }[] = await queryRunner.query(
-        `SELECT id, is_active FROM core.companies WHERE id = $1`,
+      const companies: { id: string; is_active: boolean; code?: string | null }[] = await queryRunner.query(
+        `SELECT id, is_active, code FROM core.companies WHERE id = $1`,
         [dto.companyId],
       );
 
@@ -603,9 +603,12 @@ export class QuotationService {
 
       this.assertQuotationHasPartOrLabour(hasQuotationPart(dto), hasPricedCtlCostInPayload(dto));
 
+      // The number's prefix follows the company (QTM/QTA/QTS), so a company change re-prefixes it
+      const newNumber = await renumberForCompany(queryRunner, number, companies[0].code, id);
+
       await queryRunner.query(
         `UPDATE sales.quotations SET
-   company_id = $2,
+   company_id = $2, number = $24,
    client_id = $3, customer_name = $4, issue_date = $5, valid_until = $6, subtotal = $7,
    discount_type = 'percent', discount_value = $8, tax_rate = $9,
    currency = $10, notes = $11, terms = $12, project_id = $13,
@@ -639,6 +642,7 @@ export class QuotationService {
           total,
           JSON.stringify(ctlItems),
           isUuidLike(dto.vesselId) ? dto.vesselId : null,
+          newNumber,
         ],
       );
 
@@ -802,7 +806,7 @@ export class QuotationService {
       }
 
       await queryRunner.commitTransaction();
-      return { id, number, status };
+      return { id, number: newNumber, status };
     } catch (err) {
       await queryRunner.rollbackTransaction();
       rethrowDbError(err);
