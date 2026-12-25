@@ -35,6 +35,7 @@ type QuotationRow = {
   issue_date: string;
   sent_at: Date | null;
   accepted_at: Date | null;
+  work_status: string | null;
   // claude_prompt.txt (this round, "revenue = stored total due"): nullable
   // -- `sales.quotations.discount_amount` has no NOT NULL constraint
   // (confirmed in schema_dump_25.sql, unchanged from schema_dump_24.sql).
@@ -172,7 +173,7 @@ export class CostProfitService {
          SELECT
            q.id, q.number, q.status::text AS status,
            q.project_id, q.client_id, q.issue_date::text AS issue_date,
-           q.sent_at, q.accepted_at,
+           q.sent_at, q.accepted_at, q.work_status,
            q.discount_amount::float8 AS discount_amount,
            q.discount_value::float8 AS discount_value,
            q.ctl_total::float8 AS ctl_total,
@@ -189,7 +190,7 @@ export class CostProfitService {
          FROM sales.quotations q
          WHERE q.status = ANY($1::sales.quotation_status[])
        )
-       SELECT s.id, s.number, s.status, s.project_id, s.client_id, s.issue_date, s.sent_at, s.accepted_at,
+       SELECT s.id, s.number, s.status, s.project_id, s.client_id, s.issue_date, s.sent_at, s.accepted_at, s.work_status,
               s.discount_amount, s.discount_value, s.ctl_total, s.total_due, s.shipping_total, s.parts_subtotal,
               s.description, s.updated_at,
               p.name AS project_name, pc.name AS project_client_name, c.name AS client_name
@@ -232,7 +233,7 @@ export class CostProfitService {
     const quotationRows: QuotationRow[] = await this.dataSource.query(
       `SELECT q.id, q.number, q.status::text AS status,
               q.project_id, q.client_id, q.issue_date::text AS issue_date,
-              q.sent_at, q.accepted_at,
+              q.sent_at, q.accepted_at, q.work_status,
               q.discount_amount::float8 AS discount_amount,
               q.ctl_total::float8 AS ctl_total,
               q.total::float8 AS total_due,
@@ -370,6 +371,7 @@ export class CostProfitService {
         issueDate: q.issue_date,
         sentAt: q.sent_at,
         acceptedAt: q.accepted_at,
+        workStatus: q.work_status ?? null,
         discountAmount: q.discount_amount,
         discountPercent: q.discount_value ?? null,
         ctlTotal: q.ctl_total,

@@ -8,6 +8,7 @@ import { CreateSaleDto } from './dto/create-sale.dto';
 import { rethrowDbError } from '../../../common/db-error.util';
 import { RequestExpiryService } from '../request-expiry/request-expiry.service';
 import { attachUserNames } from '../../../common/attach-user-name.util';
+import { loadPaymentSummaries } from './sale-payments.service';
 import { daysBetweenBangkokDateKeys, toBangkokDateKey } from '../../../common/bangkok-time.util';
 
 // claude_prompt.txt ("Round 3: Returns, Sales, Dashboard, and
@@ -173,6 +174,7 @@ export class SalesService {
       `SELECT sale_id, delivered_by, delivered_at FROM inventory.sale_deliveries WHERE sale_id = ANY($1)`,
       [ids],
     );
+    const paymentsBySale = await loadPaymentSummaries(this.dataSource, ids);
     const totalsBySale = new Map(totalRows.map((r) => [r.sale_id, r]));
     const deliveryBySale = new Map(deliveryRows.map((r) => [r.sale_id, r]));
     for (const sale of sales) {
@@ -189,6 +191,11 @@ export class SalesService {
       const d = deliveryBySale.get(sale.id);
       sale.deliveredAt = d?.delivered_at ?? null;
       sale.deliveredBy = d?.delivered_by ?? null;
+      const p = paymentsBySale.get(sale.id);
+      sale.paymentStatus = p?.paymentStatus;
+      sale.paidTotal = p?.paidTotal;
+      sale.balanceDue = p?.balanceDue;
+      sale.paymentCount = p?.paymentCount;
     }
     return sales;
   }

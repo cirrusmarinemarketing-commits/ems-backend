@@ -3,6 +3,7 @@ import { QuotationService } from './quotations.service';
 import { CreateQuotationDto } from './dto/create-quotation.dto';
 import { UpdateQuotationDto } from './dto/update-quotation.dto';
 import { UpdateQuotationStatusDto } from './dto/update-quotation-status.dto';
+import { UpdatePaymentStatusDto, UpdateWorkStatusDto } from './dto/update-quotation-progress.dto';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '../../auth/guards/permission.guard';
 import { RequirePermission } from '../../auth/decorators/require-permission.decorator';
@@ -131,6 +132,26 @@ export class QuotationController {
   @Patch(`${UUID_PARAM}/status`)
   async updateStatus(@Param('id') id: string, @Body() dto: UpdateQuotationStatusDto, @CurrentUser() user: User) {
     const result = await this.service.updateStatus(id, dto.status, user.id);
+    if (!result) throw new NotFoundException({ error: 'Quotation not found' });
+    return { quotation: result };
+  }
+
+  // Payment status of an accepted quotation (PAYMENT_WORK_STATUS_SPEC §3.2)
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('sales.payment')
+  @Patch(`${UUID_PARAM}/payment-status`)
+  async updatePaymentStatus(@Param('id') id: string, @Body() dto: UpdatePaymentStatusDto, @CurrentUser() user: User) {
+    const result = await this.service.updatePaymentStatus(id, dto.paymentStatus, user.id);
+    if (!result) throw new NotFoundException({ error: 'Quotation not found' });
+    return { quotation: result };
+  }
+
+  // Completes or cancels the job of an accepted quotation (PAYMENT_WORK_STATUS_SPEC §3.2)
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('sales.fulfill')
+  @Patch(`${UUID_PARAM}/work-status`)
+  async updateWorkStatus(@Param('id') id: string, @Body() dto: UpdateWorkStatusDto, @CurrentUser() user: User) {
+    const result = await this.service.updateWorkStatus(id, dto.workStatus, dto.reason, user.id);
     if (!result) throw new NotFoundException({ error: 'Quotation not found' });
     return { quotation: result };
   }

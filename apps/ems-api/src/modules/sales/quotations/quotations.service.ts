@@ -14,6 +14,33 @@ import {
 } from './quotation-validation.util';
 import { PermissionsService } from '../../auth/permissions.service';
 
+// Payment / work status of an accepted quotation (PAYMENT_WORK_STATUS_SPEC.md)
+const PAYMENT_STATUSES = ['unpaid', 'deposit_paid', 'paid_in_full'];
+const CANCEL_REASON_MAX_LENGTH = 500;
+const updaterName = (alias: string) =>
+  `COALESCE(NULLIF(CONCAT_WS(' ', NULLIF(TRIM(${alias}p.first_name), ''), NULLIF(TRIM(${alias}p.last_name), '')), ''), ${alias}p.nickname, ${alias}.name)`;
+const PROGRESS_COLUMNS = `q.payment_status AS "paymentStatus", q.payment_status_updated_at AS "paymentStatusUpdatedAt",
+              ${updaterName('pu')} AS "paymentStatusUpdatedByName",
+              q.work_status AS "workStatus", q.work_status_updated_at AS "workStatusUpdatedAt",
+              ${updaterName('wu')} AS "workStatusUpdatedByName", q.cancel_reason AS "cancelReason"`;
+const PROGRESS_JOINS = `LEFT JOIN core.users pu ON pu.id = q.payment_status_updated_by
+       LEFT JOIN core.user_profiles pup ON pup.user_id = pu.id
+       LEFT JOIN core.users wu ON wu.id = q.work_status_updated_by
+       LEFT JOIN core.user_profiles wup ON wup.user_id = wu.id`;
+
+export type QuotationProgress = {
+  id: string;
+  number: string;
+  status: string;
+  paymentStatus: string | null;
+  paymentStatusUpdatedAt: Date | null;
+  paymentStatusUpdatedByName: string | null;
+  workStatus: string | null;
+  workStatusUpdatedAt: Date | null;
+  workStatusUpdatedByName: string | null;
+  cancelReason: string | null;
+};
+
 @Injectable()
 export class QuotationService {
   constructor(
@@ -143,13 +170,15 @@ export class QuotationService {
                 ),
                 ''
               ) AS "created_by_name",
-              up.nickname AS "created_by_nickname"
+              up.nickname AS "created_by_nickname",
+              ${PROGRESS_COLUMNS}
        FROM sales.quotations q
        LEFT JOIN crm.clients c ON c.id = q.client_id
        LEFT JOIN projects.projects p ON p.id = q.project_id
        LEFT JOIN projects.vessels v ON v.id = q.vessel_id
        LEFT JOIN core.users u ON u.id = q.created_by
        LEFT JOIN core.user_profiles up ON up.user_id = u.id
+       ${PROGRESS_JOINS}
        WHERE ($1::text IS NULL OR q.status::text = $1)
        ORDER BY q.issue_date DESC, q.created_at DESC
        LIMIT 200`,
@@ -939,10 +968,17 @@ export class QuotationService {
                WHEN $2::sales.quotation_status = 'accepted' AND accepted_at IS NULL THEN now()
                ELSE accepted_at
              END,
+             -- Accepting starts payment / work tracking (PAYMENT_WORK_STATUS_SPEC §3.1)
+             payment_status = CASE WHEN $2::sales.quotation_status = 'accepted' THEN 'unpaid' ELSE payment_status END,
+             payment_status_updated_at = CASE WHEN $2::sales.quotation_status = 'accepted' THEN now() ELSE payment_status_updated_at END,
+             payment_status_updated_by = CASE WHEN $2::sales.quotation_status = 'accepted' THEN $3::uuid ELSE payment_status_updated_by END,
+             work_status = CASE WHEN $2::sales.quotation_status = 'accepted' THEN 'in_progress' ELSE work_status END,
+             work_status_updated_at = CASE WHEN $2::sales.quotation_status = 'accepted' THEN now() ELSE work_status_updated_at END,
+             work_status_updated_by = CASE WHEN $2::sales.quotation_status = 'accepted' THEN $3::uuid ELSE work_status_updated_by END,
              updated_at = now()
            WHERE id = $1
            RETURNING id, number, status, sent_at, accepted_at`,
-          [id, status],
+          [id, status, userId],
         );
 
       if (!rows[0]) {
@@ -952,6 +988,97 @@ export class QuotationService {
 
       await queryRunner.commitTransaction();
       return rows[0];
+    } catch (err) {
+      await queryRunner.rollbackTransaction();
+      rethrowDbError(err);
+    } finally {
+      await queryRunner.release();
+    }
+  }
+
+  // Payment status of an accepted quotation; locked once the job is completed or cancelled (sales.payment via the controller)
+  async updatePaymentStatus(id: string, paymentStatus: string, userId: string): Promise<QuotationProgress | null> {
+    if (!PAYMENT_STATUSES.includes(paymentStatus)) {
+      throw new BadRequestException({ error: 'Invalid payment status', errorCode: 'INVALID_PAYMENT_STATUS' });
+    }
+    return this.changeProgress(id, (current) => {
+      this.assertJobOpen(current);
+      return {
+        sql: `UPDATE sales.quotations
+              SET payment_status = $2, payment_status_updated_at = now(), payment_status_updated_by = $3::uuid, updated_at = now()
+              WHERE id = $1`,
+        params: [id, paymentStatus, userId],
+      };
+    });
+  }
+
+  // Completes or cancels the job of an accepted quotation; both are final (sales.fulfill via the controller)
+  async updateWorkStatus(id: string, workStatus: string, reason: string | undefined, userId: string): Promise<QuotationProgress | null> {
+    if (workStatus !== 'completed' && workStatus !== 'cancelled') {
+      throw new BadRequestException({ error: 'Invalid work status', errorCode: 'INVALID_WORK_STATUS' });
+    }
+    const trimmedReason = (reason ?? '').trim();
+    if (workStatus === 'cancelled' && !trimmedReason) {
+      throw new BadRequestException({ error: 'A cancel reason is required', errorCode: 'CANCEL_REASON_REQUIRED' });
+    }
+    if (trimmedReason.length > CANCEL_REASON_MAX_LENGTH) {
+      throw new BadRequestException({
+        error: `Cancel reason must be at most ${CANCEL_REASON_MAX_LENGTH} characters`,
+        errorCode: 'CANCEL_REASON_TOO_LONG',
+      });
+    }
+    return this.changeProgress(id, (current) => {
+      this.assertJobOpen(current);
+      if (workStatus === 'completed' && current.payment_status !== 'paid_in_full') {
+        throw new ForbiddenException('The job can be completed only after it is paid in full', { errorCode: 'PAYMENT_NOT_COMPLETE' });
+      }
+      return {
+        sql: `UPDATE sales.quotations
+              SET work_status = $2, cancel_reason = $4, work_status_updated_at = now(), work_status_updated_by = $3::uuid, updated_at = now()
+              WHERE id = $1`,
+        params: [id, workStatus, userId, workStatus === 'cancelled' ? trimmedReason : null],
+      };
+    });
+  }
+
+  private assertJobOpen(current: { status: string; work_status: string | null }): void {
+    if (current.status !== 'accepted') {
+      throw new ForbiddenException('Payment and job status are available only after the quotation is accepted', {
+        errorCode: 'QUOTATION_NOT_ACCEPTED',
+      });
+    }
+    if (current.work_status !== 'in_progress') {
+      throw new ForbiddenException('The job is already completed or cancelled and cannot change', { errorCode: 'WORK_STATUS_FINAL' });
+    }
+  }
+
+  // Locks the row, lets `plan` validate the current state and build the UPDATE, then returns the fresh progress fields
+  private async changeProgress(
+    id: string,
+    plan: (current: { status: string; payment_status: string | null; work_status: string | null }) => { sql: string; params: unknown[] },
+  ): Promise<QuotationProgress | null> {
+    const queryRunner = this.dataSource.createQueryRunner();
+    await queryRunner.connect();
+    await queryRunner.startTransaction();
+    try {
+      const existing: { status: string; payment_status: string | null; work_status: string | null }[] = await queryRunner.query(
+        `SELECT status, payment_status, work_status FROM sales.quotations WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
+      if (!existing[0]) {
+        await queryRunner.rollbackTransaction();
+        return null;
+      }
+      const { sql, params } = plan(existing[0]);
+      await queryRunner.query(sql, params);
+      const rows: QuotationProgress[] = await queryRunner.query(
+        `SELECT q.id, q.number, q.status, ${PROGRESS_COLUMNS}
+         FROM sales.quotations q ${PROGRESS_JOINS}
+         WHERE q.id = $1`,
+        [id],
+      );
+      await queryRunner.commitTransaction();
+      return rows[0] ?? null;
     } catch (err) {
       await queryRunner.rollbackTransaction();
       rethrowDbError(err);

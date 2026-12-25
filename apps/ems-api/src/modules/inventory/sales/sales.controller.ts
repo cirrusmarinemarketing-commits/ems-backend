@@ -2,6 +2,9 @@ import { Body, Controller, Get, Param, Post, UseGuards } from '@nestjs/common';
 import { SalesService } from './sales.service';
 import { CreateSaleDto } from './dto/create-sale.dto';
 import { RejectSaleDto } from './dto/reject-sale.dto';
+import { RecordSalePaymentDto, ReverseSalePaymentDto } from './dto/sale-payment.dto';
+import { SalePaymentsService } from './sale-payments.service';
+import { ParseUuidLikePipe } from '../../../common/parse-uuid-like.pipe';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard';
 import { PermissionGuard } from '../../auth/guards/permission.guard';
 import { RequirePermission } from '../../auth/decorators/require-permission.decorator';
@@ -20,7 +23,10 @@ import { User } from '../../user-access/entities/user.entity';
 // check of any kind, same reasoning as RequisitionsController.
 @Controller('inventory/sales')
 export class SalesController {
-  constructor(private readonly service: SalesService) {}
+  constructor(
+    private readonly service: SalesService,
+    private readonly paymentsService: SalePaymentsService,
+  ) {}
 
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('requisitions.create')
@@ -69,5 +75,32 @@ export class SalesController {
   @Post(':id/deliver')
   deliver(@Param('id') id: string, @CurrentUser() user: User) {
     return this.service.deliverSale(id, user.id);
+  }
+
+  // Deposit / installment payments (inventory.sale_payments). Recording and reversing use the same permission as deliver.
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('requisitions.read')
+  @Get(':id/payments')
+  listPayments(@Param('id', ParseUuidLikePipe) id: string) {
+    return this.paymentsService.list(id);
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('requisitions.approve')
+  @Post(':id/payments')
+  recordPayment(@Param('id', ParseUuidLikePipe) id: string, @Body() dto: RecordSalePaymentDto, @CurrentUser() user: User) {
+    return this.paymentsService.record(id, dto, user.id);
+  }
+
+  @UseGuards(JwtAuthGuard, PermissionGuard)
+  @RequirePermission('requisitions.approve')
+  @Post(':id/payments/:paymentId/reverse')
+  reversePayment(
+    @Param('id', ParseUuidLikePipe) id: string,
+    @Param('paymentId', ParseUuidLikePipe) paymentId: string,
+    @Body() dto: ReverseSalePaymentDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.paymentsService.reverse(id, paymentId, dto.remark, user.id);
   }
 }

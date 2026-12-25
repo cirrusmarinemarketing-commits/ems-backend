@@ -5,6 +5,7 @@ import { SaleLine } from './entities/sale-line.entity';
 import { InventoryItem } from '../items/entities/inventory-item.entity';
 import { SalesController } from './sales.controller';
 import { SalesService } from './sales.service';
+import { SalePaymentsService } from './sale-payments.service';
 import { AuthModule } from '../../auth/auth.module';
 import { User } from '../../user-access/entities/user.entity';
 import { RequestExpiryModule } from '../request-expiry/request-expiry.module';
@@ -16,7 +17,7 @@ import { RequestExpiryModule } from '../request-expiry/request-expiry.module';
     RequestExpiryModule,
   ],
   controllers: [SalesController],
-  providers: [SalesService],
+  providers: [SalesService, SalePaymentsService],
   exports: [SalesService],
 })
 export class SalesModule {}

@@ -1421,3 +1421,39 @@ test('shiftMonthKey: year wraparound both directions', () => {
   assert.equal(shiftMonthKey('2026-12', 1), '2027-01');
   assert.equal(shiftMonthKey('2026-06', 0), '2026-06');
 });
+
+// PAYMENT_WORK_STATUS_SPEC §3.4: a cancelled job stays listed (tagged) but is left out of every accepted-only total
+test('cancelled job: listed with workStatus, excluded from project/grand totals and Excel basis', () => {
+  const kept = baseQuotation({ id: 'qKept', projectId: 'p1', projectName: 'Project One', totalDue: 1000, workStatus: 'in_progress' });
+  const cancelled = baseQuotation({ id: 'qCancelled', projectId: 'p1', projectName: 'Project One', totalDue: 700, workStatus: 'cancelled' });
+  const report = buildCostProfitReport([kept, cancelled], { month: '2026-10', statuses: ['accepted'] });
+
+  const byId = new Map(report.projects[0].quotations.map((q) => [q.id, q]));
+  assert.equal(report.projects[0].quotations.length, 2);
+  assert.equal(byId.get('qCancelled')!.workStatus, 'cancelled');
+  assert.equal(byId.get('qCancelled')!.totals.revenueIncVat, 700);
+  assert.equal(byId.get('qKept')!.workStatus, 'in_progress');
+  assert.equal(report.projects[0].totals.revenueIncVat, 1000);
+  assert.equal(report.totals.revenueIncVat, 1000);
+  assert.equal(report.twoTotals.quotationTotal, 1000);
+  assert.equal(report.profitExcelBasisQuoted, byId.get('qKept')!.profitExcelBasisQuoted);
+});
+
+test('cancelled job only: project and grand totals are null like a project with no accepted quotation', () => {
+  const cancelled = baseQuotation({ id: 'qCancelled', projectId: 'p1', projectName: 'Project One', totalDue: 700, workStatus: 'cancelled' });
+  const report = buildCostProfitReport([cancelled], { month: '2026-10', statuses: ['accepted'] });
+  assert.equal(report.projects[0].quotations.length, 1);
+  assert.equal(report.projects[0].totals.revenueIncVat, null);
+  assert.equal(report.totals.revenueIncVat, null);
+});
+
+test('monthly report: a cancelled job is not counted in the month or project figures', () => {
+  const kept = baseQuotation({ id: 'qKept', projectName: 'Project One', totalDue: 1000, workStatus: 'completed' });
+  const cancelled = baseQuotation({ id: 'qCancelled', projectName: 'Project One', totalDue: 700, workStatus: 'cancelled' });
+  const legacy = baseQuotation({ id: 'qLegacy', projectName: 'Project One', totalDue: 300 });
+  const report = buildMonthlyCostProfitReport([kept, cancelled, legacy], { month: '2026-10', months: 1 });
+  const october = report.months.find((m) => m.month === '2026-10')!;
+  assert.equal(october.quotationCount, 2);
+  assert.equal(october.revenue, 1300);
+  assert.equal(report.projects[0].revenue, 1300);
+});

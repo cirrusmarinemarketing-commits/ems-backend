@@ -122,6 +122,8 @@ export type RawQuotation = {
   issueDate: string; // YYYY-MM-DD
   sentAt: Date | null;
   acceptedAt: Date | null;
+  // Job status of an accepted quotation; 'cancelled' is left out of accepted-only totals (PAYMENT_WORK_STATUS_SPEC §3.4)
+  workStatus?: string | null;
   // claude_prompt.txt (this round, "revenue = stored total due"): the raw
   // `sales.quotations.discount_amount` column -- nullable in schema 25 (no
   // NOT NULL constraint). This IS "quotationDiscountAmount" from the task's
@@ -408,6 +410,7 @@ export type ReportQuotation = {
   // (the monthly endpoint, untouched).
   updatedAt: string | null;
   status: QuotationStatusFilter;
+  workStatus: string | null;
   statusDate: string;
   statusDateEstimated: boolean;
   totals: ReportTotals;
@@ -1235,6 +1238,7 @@ export function buildQuotation(q: RawQuotation): ReportQuotation {
     issueDate: q.issueDate,
     updatedAt: q.updatedAt ? bangkokDateOf(q.updatedAt) : null,
     status: q.status,
+    workStatus: q.workStatus ?? null,
     statusDate,
     statusDateEstimated,
     totals: finalizedTotals,
@@ -1311,7 +1315,7 @@ export function buildCostProfitReport(
     // the API response's `quotations[]`) with its OWN figures untouched
     // (decision 3); only the project/grand totals/twoTotals/Excel-basis
     // sums below skip a non-accepted one.
-    const acceptedQuotations = reportQuotations.filter((rq) => rq.status === 'accepted');
+    const acceptedQuotations = reportQuotations.filter((rq) => rq.status === 'accepted' && rq.workStatus !== 'cancelled');
 
     const projectTotals = emptyTotals();
     const projectTwoTotals = emptyTwoTotals();
@@ -1446,6 +1450,7 @@ export function buildMonthlyCostProfitReport(
   const byIssueMonth = new Map<string, RawQuotation[]>();
   for (const q of allQuotations) {
     if (!statuses.includes(q.status)) continue;
+    if (q.workStatus === 'cancelled') continue;
     const im = q.issueDate.slice(0, 7);
     const list = byIssueMonth.get(im) ?? [];
     list.push(q);

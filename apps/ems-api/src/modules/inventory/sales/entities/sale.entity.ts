@@ -108,6 +108,11 @@ export class Sale {
   deliveredAt?: Date | null;
   deliveredBy?: string | null;
   rejections?: { id: string; remark: string; rejectedBy: string; rejectedAt: Date }[];
+  // Deposit / installment summary from inventory.sale_payments (see sale-payments.service.ts).
+  paymentStatus?: 'unpaid' | 'partially_paid' | 'paid';
+  paidTotal?: string;
+  balanceDue?: string;
+  paymentCount?: number;
 }
 
 export type SaleTotals = {

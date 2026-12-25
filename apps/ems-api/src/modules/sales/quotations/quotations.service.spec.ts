@@ -1129,3 +1129,132 @@ test('createRevision(): a source group with a NULL supplier_id copies through as
   assert.equal(groupInserts[0].params[2], "P'Pia");
   assert.equal(groupInserts[0].params[3], null);
 });
+
+// PAYMENT_WORK_STATUS_SPEC.md: accepting starts payment / work tracking; payment-status and work-status endpoints
+test('updateStatus: accepting sets unpaid / in_progress and the acting user in the same UPDATE', async () => {
+  const { service, queryRunner } = makeUpdateStatusService({ currentStatus: 'sent' });
+  await service.updateStatus('q1', 'accepted', 'u1');
+  const update = queryRunner.queries.find((q) => q.sql.includes('UPDATE sales.quotations'))!;
+  assert.match(update.sql, /payment_status = CASE WHEN \$2::sales\.quotation_status = 'accepted' THEN 'unpaid'/);
+  assert.match(update.sql, /work_status = CASE WHEN \$2::sales\.quotation_status = 'accepted' THEN 'in_progress'/);
+  assert.match(update.sql, /payment_status_updated_by = CASE WHEN \$2::sales\.quotation_status = 'accepted' THEN \$3::uuid/);
+  assert.match(update.sql, /work_status_updated_by = CASE WHEN \$2::sales\.quotation_status = 'accepted' THEN \$3::uuid/);
+  assert.deepEqual(update.params, ['q1', 'accepted', 'u1']);
+});
+
+function makeProgressService(current?: { status: string; payment_status: string | null; work_status: string | null }) {
+  const queries: QueryLog = [];
+  const state = { committed: false, rolledBack: false };
+  const queryRunner = {
+    connect: async () => {},
+    startTransaction: async () => {},
+    commitTransaction: async () => { state.committed = true; },
+    rollbackTransaction: async () => { state.rolledBack = true; },
+    release: async () => {},
+    query: async (sql: string, params: unknown[] = []) => {
+      queries.push({ sql, params });
+      if (sql.includes('SELECT status, payment_status, work_status FROM sales.quotations')) return current ? [current] : [];
+      if (sql.includes('SELECT q.id, q.number, q.status')) return [{ id: params[0], number: 'QTM2611001', status: 'accepted' }];
+      return [];
+    },
+  };
+  const dataSource = { createQueryRunner: () => queryRunner } as unknown as ConstructorParameters<typeof QuotationService>[1];
+  const service = new QuotationService({} as ConstructorParameters<typeof QuotationService>[0], dataSource, {} as ConstructorParameters<typeof QuotationService>[2]);
+  const updates = () => queries.filter((q) => q.sql.includes('UPDATE sales.quotations'));
+  return { service, queries, updates, state };
+}
+
+const OPEN_JOB = { status: 'accepted', payment_status: 'unpaid', work_status: 'in_progress' };
+
+async function rejectsWithCode(fn: () => Promise<unknown>, type: typeof BadRequestException | typeof ForbiddenException, code: string) {
+  await assert.rejects(fn, (err: unknown) => {
+    assert.ok(err instanceof type);
+    assert.equal(((err as BadRequestException).getResponse() as { errorCode: string }).errorCode, code);
+    return true;
+  });
+}
+
+test('updatePaymentStatus: an unknown value is rejected before any query', async () => {
+  const { service, queries } = makeProgressService(OPEN_JOB);
+  await rejectsWithCode(() => service.updatePaymentStatus('q1', 'half_paid', 'u1'), BadRequestException, 'INVALID_PAYMENT_STATUS');
+  assert.equal(queries.length, 0);
+});
+
+test('updatePaymentStatus: an open job is updated with the value, time and acting user, then committed', async () => {
+  const { service, updates, state } = makeProgressService(OPEN_JOB);
+  const result = await service.updatePaymentStatus('q1', 'deposit_paid', 'u1');
+  assert.equal(result?.id, 'q1');
+  assert.equal(updates().length, 1);
+  assert.deepEqual(updates()[0].params, ['q1', 'deposit_paid', 'u1']);
+  assert.match(updates()[0].sql, /payment_status_updated_at = now\(\)/);
+  assert.ok(state.committed);
+});
+
+test('updatePaymentStatus: a quotation that is not accepted is rejected, no UPDATE', async () => {
+  for (const status of ['draft', 'sent', 'rejected', 'expired']) {
+    const { service, updates, state } = makeProgressService({ status, payment_status: null, work_status: null });
+    await rejectsWithCode(() => service.updatePaymentStatus('q1', 'unpaid', 'u1'), ForbiddenException, 'QUOTATION_NOT_ACCEPTED');
+    assert.equal(updates().length, 0);
+    assert.ok(state.rolledBack);
+  }
+});
+
+test('updatePaymentStatus: locked after the job is completed or cancelled', async () => {
+  for (const work of ['completed', 'cancelled']) {
+    const { service, updates } = makeProgressService({ status: 'accepted', payment_status: 'paid_in_full', work_status: work });
+    await rejectsWithCode(() => service.updatePaymentStatus('q1', 'unpaid', 'u1'), ForbiddenException, 'WORK_STATUS_FINAL');
+    assert.equal(updates().length, 0);
+  }
+});
+
+test('updatePaymentStatus: unknown quotation returns null', async () => {
+  const { service, state } = makeProgressService(undefined);
+  assert.equal(await service.updatePaymentStatus('q1', 'unpaid', 'u1'), null);
+  assert.ok(state.rolledBack);
+});
+
+test('updateWorkStatus: only completed / cancelled can be requested', async () => {
+  const { service, queries } = makeProgressService(OPEN_JOB);
+  await rejectsWithCode(() => service.updateWorkStatus('q1', 'in_progress', undefined, 'u1'), BadRequestException, 'INVALID_WORK_STATUS');
+  assert.equal(queries.length, 0);
+});
+
+test('updateWorkStatus: completing requires paid in full', async () => {
+  for (const payment of ['unpaid', 'deposit_paid']) {
+    const { service, updates } = makeProgressService({ status: 'accepted', payment_status: payment, work_status: 'in_progress' });
+    await rejectsWithCode(() => service.updateWorkStatus('q1', 'completed', undefined, 'u1'), ForbiddenException, 'PAYMENT_NOT_COMPLETE');
+    assert.equal(updates().length, 0);
+  }
+});
+
+test('updateWorkStatus: completing a paid-in-full job stores no cancel reason', async () => {
+  const { service, updates, state } = makeProgressService({ status: 'accepted', payment_status: 'paid_in_full', work_status: 'in_progress' });
+  await service.updateWorkStatus('q1', 'completed', 'ignored', 'u1');
+  assert.deepEqual(updates()[0].params, ['q1', 'completed', 'u1', null]);
+  assert.ok(state.committed);
+});
+
+test('updateWorkStatus: cancelling requires a non-blank reason of at most 500 characters', async () => {
+  const { service, queries } = makeProgressService(OPEN_JOB);
+  await rejectsWithCode(() => service.updateWorkStatus('q1', 'cancelled', undefined, 'u1'), BadRequestException, 'CANCEL_REASON_REQUIRED');
+  await rejectsWithCode(() => service.updateWorkStatus('q1', 'cancelled', '   ', 'u1'), BadRequestException, 'CANCEL_REASON_REQUIRED');
+  await rejectsWithCode(() => service.updateWorkStatus('q1', 'cancelled', 'x'.repeat(501), 'u1'), BadRequestException, 'CANCEL_REASON_TOO_LONG');
+  assert.equal(queries.length, 0);
+});
+
+test('updateWorkStatus: cancelling an open job (any payment status) stores the trimmed reason', async () => {
+  const { service, updates } = makeProgressService({ status: 'accepted', payment_status: 'deposit_paid', work_status: 'in_progress' });
+  await service.updateWorkStatus('q1', 'cancelled', '  customer withdrew  ', 'u1');
+  assert.deepEqual(updates()[0].params, ['q1', 'cancelled', 'u1', 'customer withdrew']);
+  assert.match(updates()[0].sql, /work_status_updated_at = now\(\)/);
+});
+
+test('updateWorkStatus: completed and cancelled are final, and only accepted quotations qualify', async () => {
+  for (const work of ['completed', 'cancelled']) {
+    const { service, updates } = makeProgressService({ status: 'accepted', payment_status: 'paid_in_full', work_status: work });
+    await rejectsWithCode(() => service.updateWorkStatus('q1', 'cancelled', 'again', 'u1'), ForbiddenException, 'WORK_STATUS_FINAL');
+    assert.equal(updates().length, 0);
+  }
+  const { service } = makeProgressService({ status: 'sent', payment_status: null, work_status: null });
+  await rejectsWithCode(() => service.updateWorkStatus('q1', 'cancelled', 'x', 'u1'), ForbiddenException, 'QUOTATION_NOT_ACCEPTED');
+});

@@ -5,6 +5,7 @@ import { QuotationExternalGroup } from './entities/quotation-external-group.enti
 import { QuotationExternalPart } from './entities/quotation-external-part.entity';
 import { QuotationController } from './quotations.controller';
 import { QuotationService } from './quotations.service';
+import { QuotationExpiryTask } from './quotation-expiry.task';
 import { AuthModule } from '../../auth/auth.module';
 import { User } from '../../user-access/entities/user.entity';
 
@@ -14,7 +15,7 @@ import { User } from '../../user-access/entities/user.entity';
     AuthModule,
   ],
   controllers: [QuotationController],
-  providers: [QuotationService],
+  providers: [QuotationService, QuotationExpiryTask],
   exports: [QuotationService],
 })
 export class QuotationModule {}
