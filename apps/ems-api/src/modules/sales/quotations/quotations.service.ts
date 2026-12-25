@@ -387,11 +387,12 @@ export class QuotationService {
             shipping_cost, import_tax, estimated_delivery, warranty,
             installation_included, contains_stock_items, purchase_order_id,
             po_number_snapshot, shipment_ref, sort_order, notes,
-            shipping_cost_fc, import_tax_percent, transfer_fee, actual_exchange_rate
+            shipping_cost_fc, import_tax_percent, transfer_fee, actual_exchange_rate,
+            shipping_method
           ) VALUES (
             $1, $2::sales.external_source_type, $3, $4, $5, $6, $7,
             $8, $9, $10, $11, $12, $13, $14, $15, $16,
-            $17, $18, $19, $20, $21, $22, $23, $24, $25
+            $17, $18, $19, $20, $21, $22, $23, $24, $25, $26
           )
           RETURNING id`,
 
@@ -421,6 +422,7 @@ export class QuotationService {
             g.importTaxPercent,
             g.transferFee,
             g.actualExchangeRate,
+            g.shippingMethod || null,
           ],
         );
 
@@ -683,11 +685,12 @@ export class QuotationService {
             shipping_cost, import_tax, estimated_delivery, warranty,
             installation_included, contains_stock_items, purchase_order_id,
             po_number_snapshot, shipment_ref, sort_order, notes,
-            shipping_cost_fc, import_tax_percent, transfer_fee, actual_exchange_rate
+            shipping_cost_fc, import_tax_percent, transfer_fee, actual_exchange_rate,
+            shipping_method
             ) VALUES (
               $1, $2::sales.external_source_type, $3, $4, $5, $6, $7,
               $8, $9, $10, $11, $12, $13, $14, $15, $16,
-              $17, $18, $19, $20, $21, $22, $23, $24, $25
+              $17, $18, $19, $20, $21, $22, $23, $24, $25, $26
             )
             RETURNING id`,
           [
@@ -716,6 +719,7 @@ export class QuotationService {
             g.importTaxPercent,
             g.transferFee,
             g.actualExchangeRate,
+            g.shippingMethod || null,
           ],
         );
 
@@ -1127,11 +1131,11 @@ export class QuotationService {
             installation_included, contains_stock_items, purchase_order_id,
             po_number_snapshot, shipment_ref, sort_order, notes,
             shipping_cost_fc, import_tax_percent, transfer_fee, actual_exchange_rate,
-            group_title, delivery_not_mentioned
+            group_title, delivery_not_mentioned, shipping_method
           ) VALUES (
             $1, $2::sales.external_source_type, $3, $4, $5, $6, $7,
             $8, $9, $10, $11, $12, $13, $14, $15, $16,
-            $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27
+            $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28
           )
           RETURNING id`,
           [
@@ -1162,6 +1166,7 @@ export class QuotationService {
             g.actual_exchange_rate,
             g.group_title,
             g.delivery_not_mentioned,
+            g.shipping_method ?? null,
           ],
         );
 

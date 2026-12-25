@@ -216,6 +216,11 @@ export class ExternalGroupPayloadDto {
   @IsString()
   estimatedDelivery?: string;
 
+  // Optional shipping method code; null/empty means not specified
+  @IsOptional()
+  @IsIn(['air', 'sea', 'rail', 'road', 'courier', ''])
+  shippingMethod?: string | null;
+
   @IsOptional()
   @IsString()
   warranty?: string;

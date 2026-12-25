@@ -92,13 +92,18 @@ export class WorkSessionController {
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('work_orders.read')
   @Get('active')
-  async findActive(@CurrentUser() user: User, @Query('userId') userId: string): Promise<{ activeSession: WorkSession | null }> {
+  // activeSessions = every open session; activeSession (latest check-in) is
+  // kept for clients that still read a single session.
+  async findActive(
+    @CurrentUser() user: User,
+    @Query('userId') userId: string,
+  ): Promise<{ activeSession: WorkSession | null; activeSessions: WorkSession[] }> {
     if (!userId) throw new NotFoundException('userId query param is required');
     if (!(await this.canSeeAllSessions(user.id)) && userId !== user.id) {
       throw new ForbiddenException('You can only check your own active Work Session');
     }
-    const activeSession = await this.service.findActive(userId);
-    return { activeSession };
+    const activeSessions = await this.service.findActive(userId);
+    return { activeSession: activeSessions[0] ?? null, activeSessions };
   }
 
   // [Attendance/technician-report flow redesign, Part 3] GET /work-sessions/
@@ -108,6 +113,19 @@ export class WorkSessionController {
   // different userId to check on someone else's, same override
   // pattern as every other route here. Registered ahead of the UUID :id
   // route, same reasoning as 'active' above.
+  // GET /work-sessions/today?userId=... -- the caller's sessions checked in
+  // today (Bangkok day). userId defaults to the caller; another user's id
+  // needs the work_orders.update override. Registered ahead of the :id route.
+  @UseGuards(JwtAuthGuard)
+  @Get('today')
+  async findToday(@CurrentUser() user: User, @Query('userId') userId?: string) {
+    await this.permissionsService.assertPermissionOrTechnician(user.id, 'work_orders.read');
+    if (userId && userId !== user.id && !(await this.canSeeAllSessions(user.id))) {
+      throw new ForbiddenException("You can only view your own today's Work Sessions");
+    }
+    return this.service.findToday(userId || user.id);
+  }
+
   @UseGuards(JwtAuthGuard)
   @Get('pending-reports')
   async findPendingReports(@CurrentUser() user: User, @Query('userId') userId?: string) {

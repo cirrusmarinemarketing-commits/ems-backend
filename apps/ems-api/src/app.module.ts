@@ -33,6 +33,7 @@ import { WorkflowAutomatorModule } from './modules/workflow-automator/workflow-a
 import { CrmModule } from './modules/crm/crm.module';
 import { SalesModule } from './modules/sales/sales.module';
 import { CostControlModule } from './modules/cost-control/cost-control.module';
+import { DbBackupModule } from './modules/db-backup/db-backup.module';
 import { ProcurementModule } from './modules/procurement/procurement.module';
 import { PortalModule } from './modules/portal/portal.module';
 import { WorkAssignmentModule } from './modules/work-assignments/work-assignments.module';
@@ -148,6 +149,7 @@ function requireDbConfig(config: ConfigService, key: string): string {
     CrmModule,
     SalesModule,
     CostControlModule,
+    DbBackupModule,
     ProcurementModule,
     PortalModule,
     WorkAssignmentModule,

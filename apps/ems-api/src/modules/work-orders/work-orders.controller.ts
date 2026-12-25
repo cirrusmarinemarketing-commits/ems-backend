@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, ForbiddenException, Get, HttpCode, NotFoundException, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { WorkOrderService } from './work-orders.service';
 import { CreateWorkOrderDto } from './dto/create-work-order.dto';
 import { UpdateWorkOrderDto } from './dto/update-work-order.dto';
@@ -54,13 +54,13 @@ export class WorkOrderController {
 
   @UseGuards(JwtAuthGuard)
   @Get()
-  async findAll(@CurrentUser() user: User) {
+  async findAll(@CurrentUser() user: User, @Query('search') search?: string) {
     await this.permissionsService.assertPermissionOrTechnician(user.id, 'work_orders.read');
-    if (await this.canSeeAllWorkOrders(user.id)) return this.service.findAll();
+    if (await this.canSeeAllWorkOrders(user.id)) return this.service.findAll(search);
     const ids = await this.assignedWorkOrderIds(user.id);
     // No assigned Work Orders -- nothing is "theirs", so they see nothing,
     // never every Work Order by default.
-    return this.service.findByIds(ids);
+    return this.service.findByIds(ids, search);
   }
 
   @UseGuards(JwtAuthGuard)

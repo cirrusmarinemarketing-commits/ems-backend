@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, EntityManager, In, IsNull, Not, Repository } from 'typeorm';
+import { DataSource, EntityManager, FindOptionsWhere, ILike, In, IsNull, Not, Repository } from 'typeorm';
 import { WorkOrder } from './entities/work-order.entity';
 import { CreateWorkOrderDto, WorkOrderPriority, WorkOrderStatus, WorkOrderType } from './dto/create-work-order.dto';
 import { UpdateWorkOrderDto } from './dto/update-work-order.dto';
@@ -64,7 +64,7 @@ export interface UpdateWorkOrderForProjectInput {
   description?: string;
   jobSystemId?: string | null;
   jobActionId?: string | null;
-  jobCode?: string;
+  jobCode?: string | null;
   priority?: WorkOrderPriority;
   status?: WorkOrderStatus;
   scheduleStart?: string;
@@ -526,8 +526,16 @@ export class WorkOrderService {
     }
   }
 
-  async findAll(): Promise<WorkOrderWithProgress[]> {
-    const workOrders = await this.workOrderRepository.find({ order: { createdAt: 'DESC' } });
+  // `search` matches job_code (with or without a leading '#') or number, case-insensitive substring.
+  private searchWhere(search?: string): FindOptionsWhere<WorkOrder>[] | undefined {
+    const term = search?.trim().replace(/^#/, '');
+    if (!term) return undefined;
+    const like = ILike(`%${term.replace(/[\\%_]/g, '\\$&')}%`);
+    return [{ jobCode: like }, { number: like }];
+  }
+
+  async findAll(search?: string): Promise<WorkOrderWithProgress[]> {
+    const workOrders = await this.workOrderRepository.find({ where: this.searchWhere(search), order: { createdAt: 'DESC' } });
     const withProgress = await this.attachProgressToAll(workOrders);
     const withTechnicians = await this.attachTechniciansToAll(withProgress);
     const withQuotations = await this.attachQuotationsToAll(withTechnicians);
@@ -549,9 +557,10 @@ export class WorkOrderService {
   // treatment as every other read path, and an empty `ids` array
   // short-circuits to `[]` rather than an unbounded `IN ()` (which some
   // drivers reject outright).
-  async findByIds(ids: string[]): Promise<WorkOrderWithProgress[]> {
+  async findByIds(ids: string[], search?: string): Promise<WorkOrderWithProgress[]> {
     if (ids.length === 0) return [];
-    const workOrders = await this.workOrderRepository.find({ where: { id: In(ids) }, order: { createdAt: 'DESC' } });
+    const where = (this.searchWhere(search) ?? [{}]).map((w) => ({ ...w, id: In(ids) }));
+    const workOrders = await this.workOrderRepository.find({ where, order: { createdAt: 'DESC' } });
     const withProgress = await this.attachProgressToAll(workOrders);
     const withTechnicians = await this.attachTechniciansToAll(withProgress);
     const withQuotations = await this.attachQuotationsToAll(withTechnicians);

@@ -7,6 +7,7 @@ import { CreateTechnicianReportDto } from './dto/create-technician-report.dto';
 import { UpdateTechnicianReportDto } from './dto/update-technician-report.dto';
 import { rethrowDbError } from '../../common/db-error.util';
 import { attachUserNames } from '../../common/attach-user-name.util';
+import { attachWorkOrderJobCodes } from '../../common/attach-work-order-job-code.util';
 import { TeamMemberService } from '../team-members/team-members.service';
 import { WorkSessionService } from '../work-sessions/work-sessions.service';
 import { WorkSession } from '../work-sessions/entities/work-session.entity';
@@ -92,14 +93,17 @@ export class TechnicianReportService {
     private readonly dataSource: DataSource,
   ) {}
 
-  private attachNames(rows: TechnicianReport[]): Promise<TechnicianReport[]> {
-    return attachUserNames(
+  // Every read/write result passes through here: technician name/nickname plus
+  // `jobCode` of the report's Work Order (null when it has none).
+  private async attachNames(rows: TechnicianReport[]): Promise<TechnicianReport[]> {
+    await attachUserNames(
       this.technicianReportRepository.manager,
       rows,
       (r) => r.technicianId,
       (r, name) => (r.technicianName = name),
       (r, nickname) => (r.technicianNickname = nickname),
     );
+    return attachWorkOrderJobCodes(this.technicianReportRepository.manager, rows);
   }
 
   async findAll(technicianId?: string): Promise<TechnicianReport[]> {

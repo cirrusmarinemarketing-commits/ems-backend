@@ -1,3 +1,9 @@
+## 2026-12-25 08:44:22 (Asia/Bangkok, UTC+7)
+
+# Correction: timestamp of the report below
+
+The heading `## 2026-12-24 09:05:56 (Asia/Bangkok, UTC+7)` is wrong. It was read with `TZ=Asia/Bangkok date` in Git Bash, which does not know that zone name and printed UTC. The real Bangkok time of that report is 2026-12-24 16:05:56 (UTC+7). The original report is left unchanged.
+
 ## 2026-12-24 09:05:56 (Asia/Bangkok, UTC+7)
 
 # Cost Control — Phase 1 report (schema + GET + calculator)

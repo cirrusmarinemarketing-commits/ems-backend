@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
-import { DataSource, FindOptionsWhere, IsNull, Repository } from 'typeorm';
+import { Between, DataSource, FindOptionsWhere, IsNull, Repository } from 'typeorm';
 import { WorkSession } from './entities/work-session.entity';
 import { WorkSessionSegment } from './entities/work-session-segment.entity';
 import { CheckInDto } from './dto/check-in.dto';
@@ -8,7 +8,9 @@ import { CheckOutDto } from './dto/check-out.dto';
 import { ConfirmJobStatusDto } from './dto/confirm-job-status.dto';
 import { UpdateWorkSessionDto } from './dto/update-work-session.dto';
 import { rethrowDbError } from '../../common/db-error.util';
+import { attachWorkOrderJobCodes } from '../../common/attach-work-order-job-code.util';
 import { assertExactlyOneWorkTarget } from '../../common/work-target.util';
+import { bangkokDateBounds, toBangkokDateKey } from '../../common/bangkok-time.util';
 import { WorkOrderService } from '../work-orders/work-orders.service';
 import { ScheduledJobService } from '../work-orders/scheduling/scheduling.service';
 import { WorkOrderStatus } from '../work-orders/dto/create-work-order.dto';
@@ -91,6 +93,11 @@ export class WorkSessionService {
     return Object.assign(session, { currentSegmentType: open?.segmentType ?? null });
   }
 
+  // Adds `jobCode` of the session's Work Order (null for other targets).
+  private withJobCodes(sessions: WorkSession[]): Promise<WorkSession[]> {
+    return attachWorkOrderJobCodes(this.repository.manager, sessions);
+  }
+
   private getOpenSegment(workSessionId: string): Promise<WorkSessionSegment | null> {
     return this.segmentRepository.findOne({ where: { workSessionId, endedAt: IsNull() } });
   }
@@ -104,23 +111,41 @@ export class WorkSessionService {
     if (query.scheduledJobId) where.scheduledJobId = query.scheduledJobId;
     if (query.taskId) where.taskId = query.taskId;
     const sessions = await this.repository.find({ where, order: { checkInAt: 'DESC' } });
-    return Promise.all(sessions.map((s) => this.attachCurrentSegmentType(s)));
+    return this.withJobCodes(await Promise.all(sessions.map((s) => this.attachCurrentSegmentType(s))));
   }
 
   async findOne(id: string): Promise<WorkSession | null> {
     const record = await this.repository.findOne({ where: { id } });
     if (!record) return null;
-    return this.attachCurrentSegmentType(record);
+    const [withCode] = await this.withJobCodes([await this.attachCurrentSegmentType(record)]);
+    return withCode;
   }
 
-  // idx_work_sessions_one_open_per_employee is the actual authority (a
-  // partial unique index on user_id WHERE check_out_at IS NULL); this
-  // is just a friendlier pre-check for the common case of an employee
-  // forgetting they're already checked in somewhere.
-  async findActive(userId: string): Promise<WorkSession | null> {
-    const record = await this.repository.findOne({ where: { userId, checkOutAt: IsNull() } });
-    if (!record) return null;
-    return this.attachCurrentSegmentType(record);
+  // Every open session of this user (a technician may work several targets
+  // at once), latest check-in first.
+  async findActive(userId: string): Promise<WorkSession[]> {
+    const records = await this.repository.find({ where: { userId, checkOutAt: IsNull() }, order: { checkInAt: 'DESC' } });
+    return this.withJobCodes(await Promise.all(records.map((r) => this.attachCurrentSegmentType(r))));
+  }
+
+  // Sessions this user checked in to today (Bangkok calendar day), open or
+  // closed, latest check-in first.
+  async findToday(userId: string): Promise<WorkSession[]> {
+    const { start, end } = bangkokDateBounds(toBangkokDateKey(new Date()));
+    const records = await this.repository.find({ where: { userId, checkInAt: Between(start, end) }, order: { checkInAt: 'DESC' } });
+    return this.withJobCodes(await Promise.all(records.map((r) => this.attachCurrentSegmentType(r))));
+  }
+
+  // idx_work_sessions_one_open_per_target is the actual authority (a partial
+  // unique index on user + target WHERE check_out_at IS NULL); this is just a
+  // friendlier pre-check for checking in twice to the same target.
+  private findOpenForTarget(userId: string, dto: CheckInDto): Promise<WorkSession | null> {
+    const where: FindOptionsWhere<WorkSession> = { userId, checkOutAt: IsNull() };
+    if (dto.projectId) where.projectId = dto.projectId;
+    if (dto.workOrderId) where.workOrderId = dto.workOrderId;
+    if (dto.scheduledJobId) where.scheduledJobId = dto.scheduledJobId;
+    if (dto.taskId) where.taskId = dto.taskId;
+    return this.repository.findOne({ where });
   }
 
   // [Attendance/technician-report flow redesign, Part 3] "Reports to
@@ -134,8 +159,8 @@ export class WorkSessionService {
   // NOT EXISTS against operations.technician_reports.work_session_id is
   // the exact clean check the task called for -- that column's own unique
   // index already guarantees at most one report per session.
-  findPendingReports(userId: string): Promise<WorkSession[]> {
-    return this.repository
+  async findPendingReports(userId: string): Promise<WorkSession[]> {
+    const sessions = await this.repository
       .createQueryBuilder('ws')
       .where('ws.user_id = :userId', { userId })
       .andWhere('ws.status = :status', { status: 'completed' })
@@ -146,6 +171,7 @@ export class WorkSessionService {
       )
       .orderBy('ws.check_out_at', 'DESC')
       .getMany();
+    return this.withJobCodes(sessions);
   }
 
   // [Attendance/technician-report flow redesign, Part 4] Used only by
@@ -215,10 +241,10 @@ export class WorkSessionService {
         `user ${userId} needs a counted morning_in attendance scan for today before checking in to a job -- scan in at the fingerprint device or submit today's attendance in the app first`,
       );
     }
-    const existingOpen = await this.findActive(userId);
+    const existingOpen = await this.findOpenForTarget(userId, dto);
     if (existingOpen) {
       throw new ConflictException(
-        `user ${userId} already has an open work session (${existingOpen.id}); check out first`,
+        `user ${userId} already has an open work session (${existingOpen.id}) for this target; check out of it first`,
       );
     }
     const now = new Date();
@@ -275,7 +301,8 @@ export class WorkSessionService {
         }
         return saved;
       });
-      return this.attachCurrentSegmentType(saved);
+      const [withCode] = await this.withJobCodes([await this.attachCurrentSegmentType(saved)]);
+      return withCode;
     } catch (err) {
       rethrowDbError(err);
     }

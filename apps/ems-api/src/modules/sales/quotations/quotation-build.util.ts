@@ -114,6 +114,7 @@ export type BuiltGroup = {
   importTaxPercent: number | null;
   transferFee: number | null;
   estimatedDelivery: string;
+  shippingMethod: string | null;
   warranty: string;
   installationIncluded: boolean;
   containsStockItems: boolean;
@@ -272,6 +273,7 @@ export function buildGroupsAndLines(dto: CreateQuotationDto): { groups: BuiltGro
       importTaxPercent: group.importTaxPercent != null ? group.importTaxPercent : null,
       transferFee: group.transferFee != null ? group.transferFee : null,
       estimatedDelivery: group.estimatedDelivery || '',
+      shippingMethod: group.shippingMethod || null,
       warranty: group.warranty || '',
       installationIncluded: !!group.installationIncluded,
       containsStockItems: !!group.containsStockItems,

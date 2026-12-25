@@ -42,8 +42,8 @@ export class UpdateWorkOrderDto {
   @IsUuidLike()
   jobActionId?: string | null;
 
-  @JobCodeField()
-  jobCode?: string;
+  @JobCodeField({ blankAsNull: true })
+  jobCode?: string | null;
 
   @IsOptional()
   @IsEnum(WorkOrderPriority)
