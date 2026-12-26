@@ -185,6 +185,11 @@ export class WorkSessionController {
     // narrow enough not to block it.
     if (dto.workOrderId) {
       await this.permissionsService.assertIsTechnicianOrAdmin(user.id, 'check in to a Work Order');
+      // Admin is a system account, not a technician: it may check a technician in, but the person
+      // checked in to a Work Order must hold the Technician role.
+      if (!(await this.permissionsService.isTechnician(targetUserId))) {
+        throw new ForbiddenException('Only a Technician can be checked in to a Work Order');
+      }
     }
     return this.service.checkIn(dto, targetUserId, user.id);
   }
