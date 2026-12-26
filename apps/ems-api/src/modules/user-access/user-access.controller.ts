@@ -30,6 +30,7 @@ import { PermissionGuard } from '../auth/guards/permission.guard';
 
 import { RequirePermission } from '../auth/decorators/require-permission.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { PermissionsService } from '../auth/permissions.service';
 
 import { User } from './entities/user.entity';
 
@@ -44,6 +45,7 @@ const UUID_PARAM = ':id';
 export class UserAccessController {
   constructor(
     private readonly userAccessService: UserAccessService,
+    private readonly permissionsService: PermissionsService,
   ) {}
 
   // --------------------------------------------------
@@ -109,6 +111,7 @@ export class UserAccessController {
   async updateUser(
     @Param('id') id: string,
     @Body() dto: UpdateUserDto,
+    @CurrentUser() currentUser: User,
   ) {
     const existing =
       await this.userAccessService.findOne(id);
@@ -117,6 +120,10 @@ export class UserAccessController {
       throw new NotFoundException(
         `User ${id} not found`,
       );
+    }
+
+    if (dto.password) {
+      await this.permissionsService.assertMayChangePasswordOf(currentUser.id, id);
     }
 
     return this.userAccessService.updateUser(id, dto);

@@ -181,6 +181,14 @@ export class PermissionsService {
     );
     return rows[0]?.exists ?? false;
   }
+  // Only an Owner or Admin may set the password of an Owner or Admin account.
+  async assertMayChangePasswordOf(callerId: string, targetUserId: string): Promise<void> {
+    if (!(await this.isOwnerOrAdmin(targetUserId))) return;
+    if (!(await this.isOwnerOrAdmin(callerId))) {
+      throw new ForbiddenException('Only an Owner or Admin can change the password of an Owner or Admin account');
+    }
+  }
+
   async assertIsOwnerOrAdmin(userId: string, action: string): Promise<void> {
     if (!(await this.isOwnerOrAdmin(userId))) {
       throw new ForbiddenException(`Only Owner or Admin accounts can ${action}`);

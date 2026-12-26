@@ -34,6 +34,7 @@ import {
 } from '../../common/profile-photo.util';
 
 import { StorageService } from '../storage/storage.service';
+import { linkUnmatchedScansForEmployeeCode } from '../device-scans/link-unmatched-scans';
 
 const SETTINGS_UPDATE_CODE = 'settings.update';
 
@@ -730,6 +731,8 @@ export class UserAccessService {
           if (dto.password) {
             account.passwordHash =
               await hashPassword(dto.password);
+            // Signs out every token issued before this password change.
+            account.sessionsInvalidatedAt = new Date();
           }
 
           if (dto.email !== undefined) {
@@ -819,8 +822,15 @@ export class UserAccessService {
           await profileRepo.save(profile);
           await userRepo.save(user);
 
-          // Update employee data only if an employee
-          // record already exists.
+          // Update the employee record when there is one; when there is none, create it for a
+          // department member if employee data was sent. A system account (no department) is not an
+          // employee, so it is refused instead of silently ignored.
+          const hasEmployeeData =
+            dto.employeeCode !== undefined ||
+            dto.employmentType !== undefined ||
+            dto.startDate !== undefined ||
+            dto.hourlyCostRate !== undefined;
+
           const employees: { id: string }[] =
             await manager.query(
               `
@@ -856,6 +866,34 @@ export class UserAccessService {
                 dto.hourlyCostRate ?? null,
               ],
             );
+          } else if (hasEmployeeData) {
+            if (user.departmentId === null) {
+              throw new BadRequestException(
+                'A system account is not an employee: employee data (employeeCode, employmentType, startDate, hourlyCostRate) cannot be saved for it. Convert it to a department member first.',
+              );
+            }
+
+            await manager.query(
+              `
+              INSERT INTO core.employees (
+                id, user_id, employee_code, start_date, employment_type,
+                employment_status, hourly_cost_rate, created_at, updated_at
+              )
+              VALUES (gen_random_uuid(), $1, $2, $3, $4, 'active', $5, NOW(), NOW())
+              `,
+              [
+                id,
+                dto.employeeCode ?? null,
+                dto.startDate ?? null,
+                dto.employmentType ?? null,
+                dto.hourlyCostRate ?? null,
+              ],
+            );
+          }
+
+          // Scans stored while this code had no owner are linked to the user and recomputed.
+          if (dto.employeeCode !== undefined && dto.employeeCode !== null && hasEmployeeData) {
+            await linkUnmatchedScansForEmployeeCode(manager, id, dto.employeeCode);
           }
         },
       );

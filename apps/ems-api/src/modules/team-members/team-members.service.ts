@@ -386,6 +386,8 @@ export class TeamMemberService {
 
         if (dto.password) {
           account.passwordHash = await hashPassword(dto.password);
+          // Signs out every token issued before this password change.
+          account.sessionsInvalidatedAt = new Date();
         }
 
         if (dto.isActive !== undefined) {

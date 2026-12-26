@@ -23,7 +23,7 @@ import {
 } from "./device-scan-rules";
 import { toBangkokDateKey } from "../../common/bangkok-time.util";
 
-function toWindowDefs(windows: AttendanceWindow[]): WindowDef[] {
+export function toWindowDefs(windows: AttendanceWindow[]): WindowDef[] {
   return windows.map((w) => ({
     code: w.code,
     kind: w.kind,

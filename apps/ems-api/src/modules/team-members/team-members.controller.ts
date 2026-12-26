@@ -104,9 +104,12 @@ export class TeamMemberController {
   @UseGuards(JwtAuthGuard, PermissionGuard)
   @RequirePermission('team_members.update')
   @Patch(UUID_PARAM)
-  async update(@Param('id') id: string, @Body() dto: UpdateTeamMemberDto) {
+  async update(@Param('id') id: string, @Body() dto: UpdateTeamMemberDto, @CurrentUser() user: User) {
     const existing = await this.service.findOne(id);
     if (!existing) throw new NotFoundException(`TeamMember ${id} not found`);
+    if (dto.password) {
+      await this.permissionsService.assertMayChangePasswordOf(user.id, id);
+    }
     return this.service.update(id, dto);
   }
 
